@@ -9,7 +9,7 @@
         Background="{DynamicResource SystemControlPageBackgroundAltHighBrush}"
         Foreground="{DynamicResource SystemControlPageTextBaseHighBrush}"
         mc:Ignorable="d"
-        Title="ライセンス - P2P地震情報" Height="450" Width="640" WindowStyle="ToolWindow">
+        Title="ライセンス - 揺想訓練ピア（訓練専用）" Height="450" Width="640" WindowStyle="ToolWindow">
     <Window.Resources>
         <DataTemplate x:Key="LicenseTemplate" DataType="local:LicenseModel">
             <Expander Header="{Binding Name}">
@@ -23,7 +23,7 @@
     <ScrollViewer>
         <ui:SimpleStackPanel Spacing="8" Margin="16">
             <TextBlock Text="ライセンス" Style="{StaticResource SubtitleTextBlockStyle}" />
-            <TextBlock Text="P2P地震情報は、数々の OSS (オープンソースソフトウェア) によって成り立っています。" Style="{StaticResource BodyTextBlockStyle}" />
+            <TextBlock Text="揺想訓練ピアは P2P地震情報（epsp-peer-cs）の派生で、数々の OSS (オープンソースソフトウェア) によって成り立っています。" Style="{StaticResource BodyTextBlockStyle}" />
             <ui:ListView
                 ItemTemplate="{StaticResource LicenseTemplate}"
                 ItemsSource="{Binding Licenses}"

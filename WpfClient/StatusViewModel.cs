@@ -70,7 +70,7 @@ namespace WpfClient
             }
         }
 
-        private string statusDescription = "P2P地震情報を起動しました。自動的にネットワークへの接続を開始します。";
+        private string statusDescription = "揺想訓練ピアを起動しました。揺想 Yuresou の模擬配信（127.0.0.1）へ接続します。";
         public string StatusDescription
         {
             get { return statusDescription; }
@@ -86,7 +86,7 @@ namespace WpfClient
             get
             {
                 var info = FileVersionInfo.GetVersionInfo(Environment.ProcessPath);
-                return $"P2P地震情報 Beta{info.ProductMinorPart/10.0:0.0}(Rev{info.ProductBuildPart:00})";
+                return $"揺想訓練ピア（訓練専用） Beta{info.ProductMinorPart/10.0:0.0}(Rev{info.ProductBuildPart:00})";
             }
         }
 

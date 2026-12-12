@@ -2,7 +2,6 @@
 
 using NAudio.Wave;
 
-using Sentry;
 
 using System;
 using System.Collections.Generic;
@@ -60,10 +59,9 @@ namespace WpfClient.Notifications
                     byte[] bytes = (byte[])EEWVoice.ResourceManager.GetObject(playId);
                     PlaySound(bytes);
                 }
-                catch (Exception e)
+                catch (Exception)
                 {
                     // 動作継続を優先
-                    SentrySdk.CaptureException(e);
                 }
             }
         }

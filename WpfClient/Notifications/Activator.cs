@@ -3,7 +3,6 @@ using Client.Peer;
 
 using Polly;
 
-using Sentry;
 
 using System;
 using System.Collections.Generic;
@@ -147,9 +146,8 @@ namespace WpfClient.Notifications
             try
             {
                 Policy.Handle<Exception>().WaitAndRetry(8, retryAttempt => TimeSpan.FromSeconds(Math.Pow(1.2, retryAttempt - 1) - 0.5)).Execute(a);
-            } catch (Exception e)
+            } catch (Exception)
             {
-                SentrySdk.CaptureException(e);
             }
         }
     }

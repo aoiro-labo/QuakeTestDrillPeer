@@ -3,7 +3,7 @@
   <Profiles />
   <Settings>
     <Setting Name="servers" Type="System.String" Scope="Application">
-      <Value Profile="(Default)">p2pquake.ddo.jp:6910,www.p2pquake.net:6910,p2pquake.info:6910,p2pquake.xyz:6910</Value>
+      <Value Profile="(Default)">127.0.0.1:6910</Value>
     </Setting>
   </Settings>
 </SettingsFile>

@@ -73,13 +73,7 @@ namespace WpfClient
 
         private void UpdateHyperlink_Click(object sender, RoutedEventArgs e)
         {
-            var result = System.Windows.MessageBox.Show("アップデートしますか？", Title, System.Windows.MessageBoxButton.YesNo);
-            if (result != MessageBoxResult.Yes) { return; }
-
-            Task.Run(() =>
-            {
-                Updater.Run();
-            });
+            // 訓練専用版: 自動更新は無効
         }
 
         private void ShakeButton_Click(object sender, RoutedEventArgs e)
@@ -105,8 +99,8 @@ namespace WpfClient
         {
             icon = new NotifyIcon()
             {
-                Icon = Resource.p2pquake,
-                Text = "P2P地震情報 Beta3.5",
+                Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath),
+                Text = "揺想訓練ピア（訓練専用）",
                 Visible = true,
             };
             icon.MouseDoubleClick += NotifyIcon_MouseDoubleClick;
@@ -114,7 +108,7 @@ namespace WpfClient
             menu = new ContextMenuStrip();
             menu.Items.Add("表示", null, MenuShowItem_Click);
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("「揺れた！」発信", null, MenuShakeItem_Click);
+            menu.Items.Add("訓練専用（発信しません）", null, MenuShakeItem_Click);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("終了", null, MenuExitItem_Click);
 

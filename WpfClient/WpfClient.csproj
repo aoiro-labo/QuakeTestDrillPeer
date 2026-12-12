@@ -5,17 +5,17 @@
     <TargetFramework>net6.0-windows10.0.18362.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <StartupObject></StartupObject>
-    <Product>P2P地震情報</Product>
-    <PackageId>P2PQuake</PackageId>
+    <Product>揺想訓練ピア（訓練専用）</Product>
+    <PackageId>YuresouTrainingPeer</PackageId>
     <Authors>P2PQuake development team</Authors>
     <Company></Company>
-    <AssemblyName>P2PQuake</AssemblyName>
-    <PackageProjectUrl>https://www.p2pquake.net/</PackageProjectUrl>
+    <AssemblyName>YuresouTrainingPeer</AssemblyName>
+    <PackageProjectUrl>https://github.com/p2pquake/epsp-peer-cs</PackageProjectUrl>
     <AssemblyVersion>0.35.0.13</AssemblyVersion>
     <FileVersion>0.35.0.13</FileVersion>
     <Version>0.35.13</Version>
     <RepositoryUrl>https://github.com/p2pquake/epsp-peer-cs</RepositoryUrl>
-    <ApplicationIcon>Resources\Icons\p2pquake.ico</ApplicationIcon>
+    <ApplicationIcon>Resources\Icons\training.ico</ApplicationIcon>
     <NoWin32Manifest>true</NoWin32Manifest>
     <NeutralLanguage>ja-JP</NeutralLanguage>
     <SatelliteResourceLanguages>ja-JP</SatelliteResourceLanguages>
@@ -96,7 +96,6 @@
     <PackageReference Include="ModernWpfUI" Version="0.9.6" />
     <PackageReference Include="NAudio" Version="2.1.0" />
     <PackageReference Include="Polly" Version="7.2.3" />
-    <PackageReference Include="Sentry" Version="3.29.1" />
     <PackageReference Include="SharpVectors" Version="1.8.1" />
   </ItemGroup>
 
@@ -191,6 +190,11 @@
     <None Update="Resources\Sounds\P2PQ_Sndt.mp3">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\README-TRAINING.md" Link="README-TRAINING.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

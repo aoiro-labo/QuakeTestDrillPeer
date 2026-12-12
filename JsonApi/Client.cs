@@ -27,9 +27,12 @@ namespace JsonApi
         };
         static readonly HttpClient client = new(handler);
 
+        // 訓練専用: 接続先は揺想 Yuresou の模擬配信（127.0.0.1）に固定する。実APIへは接続しない。
+        public static string BaseUrl { get; set; } = "http://127.0.0.1:8765/p2pquake/v2";
+
         public async static Task<BasicData[]> Get(int limit = 100, int offset = 0, params Code[] codes)
         {
-            var url = $"https://api.p2pquake.net/v2/history?limit={limit}&offset={offset}{(codes.Length > 0 ? "&" : "")}{string.Join('&', codes.Select(e => $"codes={(int)e}"))}";
+            var url = $"{BaseUrl}/history?limit={limit}&offset={offset}{(codes.Length > 0 ? "&" : "")}{string.Join('&', codes.Select(e => $"codes={(int)e}"))}";
             using var request = new HttpRequestMessage(HttpMethod.Get, url)
             {
                 Version = HttpVersion.Version20,

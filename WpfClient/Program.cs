@@ -1,6 +1,4 @@
-﻿using Updater;
-
-using Client.App;
+﻿using Client.App;
 using Client.App.Userquake;
 using Client.Peer;
 
@@ -8,8 +6,6 @@ using JsonApi;
 
 using Map.Controller;
 using Map.Model;
-
-using Sentry;
 
 using System;
 using System.Collections.Generic;
@@ -57,10 +53,8 @@ namespace WpfClient
         {
             configuration = ConfigurationManager.Configuration;
 
-            var localMode = args.Length > 0 && args[0] == "local";
-            var noautoupdate = args.Length > 0 && args[0] == "noautoupdate";
 
-            using var mutex = new Mutex(false, "P2PQuake");
+            using var mutex = new Mutex(false, "YuresouTrainingPeer");
             bool hasHandle = false;
             try
             {
@@ -83,23 +77,14 @@ namespace WpfClient
                 }
                 catch (TimeoutException)
                 {
-                    MessageBox.Show("既に起動しています。", "P2P地震情報");
+                    MessageBox.Show("既に起動しています。", "揺想訓練ピア（訓練専用）");
                 }
                 return;
             }
             Task.Run(() => { RunNamedPipe(); });
 
-            if (Updater.HasUpdaterUpdate())
-            {
-                Task.Run(() => { Updater.UpdateUpdater(); });
-            } else if (configuration.AutoUpdate && !noautoupdate)
-            {
-                Updater.Run();
-            }
-
-            Task.Run(() => { BootP2PQuake(localMode); });
-
-            InitSentry();
+            // 訓練専用版: 自動更新・クラッシュ送信は行わない
+            Task.Run(() => { BootTrainingPeer(); });
 
             App app = new();
             app.InitializeComponent();
@@ -108,55 +93,9 @@ namespace WpfClient
             app.Run();
         }
 
-        private static void InitSentry()
-        {
-            SentrySdk.Init(o =>
-            {
-                o.Dsn = "https://b78379893a4d4b6bb0d49fe7ae5c114b@o1151228.ingest.sentry.io/6227705";
-#if DEBUG
-                o.Environment = "debug";
-#else
-                o.Environment = "release";
-#endif
-                o.BeforeSend = (sentryEvent) =>
-                {
-                    if (IsExcludeException(sentryEvent.Exception))
-                    {
-                        return null;
-                    }
-
-                    if (sentryEvent.Exception is AggregateException)
-                    {
-                        var inners = (sentryEvent.Exception as AggregateException).InnerExceptions;
-                        if (inners.All((inner) => IsExcludeException(inner)))
-                        {
-                            return null;
-                        }
-                    }
-                    return sentryEvent;
-                };
-            });
-        }
-
-        private static bool IsExcludeException(Exception? e)
-        {
-            if (e is not SocketException)
-            {
-                return false;
-            }
-
-            var s = (e as SocketException);
-            if (s?.SocketErrorCode == SocketError.OperationAborted || s?.SocketErrorCode == SocketError.ConnectionAborted || s?.SocketErrorCode == SocketError.HostNotFound)
-            {
-                return true;
-            }
-
-            return false;
-        }
-
         private static void App_DispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
         {
-            SentrySdk.CaptureException(e.Exception);
+            // 訓練専用版: 例外を外部へ送信しない
         }
 
         private static void RunNamedPipe()
@@ -206,7 +145,7 @@ namespace WpfClient
             }
         }
 
-        private static void BootP2PQuake(bool localMode)
+        private static void BootTrainingPeer()
         {
             client = new MediatorContext();
 
@@ -262,31 +201,30 @@ namespace WpfClient
             activator = new Notifications.Activator(configuration, client);
             player = new Player(configuration, client);
 
-            if (localMode)
+            // 訓練専用版: 実P2Pネットワークへは接続せず、
+            // 揺想 Yuresou の模擬配信（127.0.0.1）だけを受信する
+            TrainingFeedClient.ConnectionChanged += (sender2, connected) =>
             {
-                // 検証鍵をテスト用のものに差し替える
-                var verifierType = Type.GetType("PKCSPeerCrypto.Verifier, PKCSPeerCrypto");
-                var serverProofKey = verifierType.GetField("ServerProofKey", BindingFlags.NonPublic | BindingFlags.Static);
-                serverProofKey.SetValue(null, "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDB+t0YTWlu3FFiwTb05u2bHWJRpCQJeAzhia6pWJ5BqsVIXgG7zeiHu4cFWrKME7fHQsjlihjnhtaksEtkmnbODUHnNi26FStSSpyo8ex0FZDfXtoQ9VB0m6UxdrGznpzfO9PWbpC0iSoCAyeqILLcDDbuBv5xY6+0D35kQx74kQIDAQAB");
-
-                client.Verification = false;
-
-                // P2P 地震情報ネットワークに接続せず、 localhost:6910 に接続する
-                var field = client.GetType().GetField("peerContext", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                var peerContext = field.GetValue(client);
-
-                var peerDataType = Type.GetType("Client.Common.General.PeerData, Client");
-                var peerData = System.Activator.CreateInstance(peerDataType, new object[] { "localhost", 6910, 10 });
-                var peerDatas = Array.CreateInstance(peerDataType, 1);
-                peerDatas.SetValue(peerData, 0);
-
-                var connectMethod = Type.GetType("Client.Peer.Context, Client").GetMethod("Connect");
-                connectMethod.Invoke(peerContext, new object[] { peerDatas });
-
-                return;
-            }
-
-            client.Connect();
+                App.Current.Dispatcher.Invoke(() =>
+                {
+                    viewModel.Status = connected ? "訓練配信に接続中" : "訓練配信に未接続";
+                    viewModel.StatusIconGlyph = connected ? "\xEC27" : "\xF384";
+                    viewModel.PortStatus = $"接続先: 127.0.0.1:{configuration.TrainingPort}";
+                    viewModel.NumberOfPeersLabel = "訓練専用";
+                    viewModel.CanSendUserquake = false;
+                    viewModel.StatusViewModel.NumberOfPeers = $"127.0.0.1:{configuration.TrainingPort}（模擬配信）";
+                    viewModel.StatusViewModel.Connections = connected ? "受信中" : "未接続（Yuresouの訓練報APIを確認）";
+                    viewModel.StatusViewModel.PortStatus = "開放しません";
+                    viewModel.StatusViewModel.KeyStatus = "発信しません";
+                    viewModel.StatusViewModel.StatusTitle = connected
+                        ? "訓練配信に接続されています。"
+                        : "訓練配信に接続されていません。";
+                    viewModel.StatusViewModel.StatusDescription =
+                        "実P2Pネットワーク・実サーバーへは接続しません。揺想 Yuresou の模擬配信だけを受信します。表示される情報はすべて訓練用です。";
+                });
+                if (connected) { RefreshInformation(); }
+            };
+            TrainingFeedClient.Start(client, configuration.TrainingPort);
             ReadHistories();
         }
 
@@ -301,10 +239,11 @@ namespace WpfClient
 
         private static void ReflectEPSPConfiguration()
         {
-            client.IsPortOpen = configuration.PortOpen;
+            // 訓練専用版: ポート開放・UPnPは行わない
+            client.IsPortOpen = false;
             client.Port = configuration.Port;
-            client.MaxConnections = configuration.PortOpen ? 20 : 4;
-            client.UseUPnP = configuration.UseUPnP;
+            client.MaxConnections = 0;
+            client.UseUPnP = false;
             client.AreaCode = configuration.AreaCode;
         }
 
@@ -422,9 +361,9 @@ namespace WpfClient
             try
             {
                 await ReadAndAddHistories();
-            } catch (Exception e)
+            } catch (Exception)
             {
-                SentrySdk.CaptureException(e);
+                // Yuresou 未起動時は履歴なしで続行する
             } finally
             {
                 viewModel.InformationViewModel.IsLoading = false;
@@ -432,164 +371,34 @@ namespace WpfClient
         }
 
         private async static Task ReadAndAddHistories() {
-            var getTasks = Enumerable.Range(0, 5).Select(i => JsonApi.Client.Get(100, i * 100, Code.Earthquake, Code.Tsunami, Code.EEW, Code.UserquakeEvaluation));
-            var results = await Task.WhenAll(getTasks);
-            var items = results.SelectMany(e => e);
-
-            var histories = viewModel.InformationViewModel.Histories;
-
+            var items = await JsonApi.Client.Get(100, 0, Code.Earthquake, Code.Tsunami, Code.EEW, Code.UserquakeEvaluation);
             foreach (var item in items.Reverse())
             {
-                if (item is JMAQuake quake)
+                var eventArgs = TrainingFeedClient.Convert(item);
+                if (eventArgs is UserquakeEvaluateEventArgs evaluation)
                 {
-                    var eventArgs = new EPSPQuakeEventArgs()
-                    {
-                        InformationType = quake.Issue.Type switch
-                        {
-                            "ScalePrompt" => QuakeInformationType.ScalePrompt,
-                            "Destination" => QuakeInformationType.Destination,
-                            "ScaleAndDestination" => QuakeInformationType.ScaleAndDestination,
-                            "DetailScale" => QuakeInformationType.Detail,
-                            "Foreign" => QuakeInformationType.Foreign,
-                            _ => QuakeInformationType.Unknown,
-                        },
-                        TsunamiType = quake.Earthquake.DomesticTsunami switch
-                        {
-                            "None" => DomesticTsunamiType.None,
-                            "Checking" => DomesticTsunamiType.Checking,
-                            "NonEffective" => DomesticTsunamiType.None,
-                            "Watch" => DomesticTsunamiType.Effective,
-                            "Warning" => DomesticTsunamiType.Effective,
-                            _ => DomesticTsunamiType.Unknown,
-                        },
-                        Depth = quake.Earthquake.Hypocenter.Depth == 0 ? "ごく浅い" : quake.Earthquake.Hypocenter.Depth == -1 ? "不明" : $"{quake.Earthquake.Hypocenter.Depth}km",
-                        Destination = quake.Earthquake.Hypocenter.Name,
-                        Magnitude = $"{quake.Earthquake.Hypocenter.Magnitude.ToString(NumberFormatInfo.InvariantInfo)}",
-                        OccuredTime = DateTime.Parse(quake.Earthquake.Time).ToString("d日HH時mm分"),
-                        Scale = ConvertScale(quake.Earthquake.MaxScale),
-                        Latitude = quake.Earthquake.Hypocenter.Latitude <= -200 ? "" : $"{(quake.Earthquake.Hypocenter.Latitude > 0 ? 'N' : 'S')}{Math.Abs(quake.Earthquake.Hypocenter.Latitude).ToString(NumberFormatInfo.InvariantInfo)}",
-                        Longitude = quake.Earthquake.Hypocenter.Longitude <= -200 ? "" : $"{(quake.Earthquake.Hypocenter.Longitude > 0 ? 'E' : 'W')}{Math.Abs(quake.Earthquake.Hypocenter.Longitude).ToString(NumberFormatInfo.InvariantInfo)}",
-                        PointList = quake.Points.Select(e =>
-                            new QuakeObservationPoint() { Prefecture = e.Pref, Name = e.Addr, Scale = ConvertScale(e.Scale) }
-                        ).ToList(),
-                        FreeCommentList = (quake.Comments.FreeFormComment != null && quake.Comments.FreeFormComment != "") ?
-                           new List<string>() { quake.Comments.FreeFormComment} : new List<string>()
-                    };
-                    if (eventArgs.InformationType == QuakeInformationType.ScalePrompt)
-                    {
-                        eventArgs.Depth = "";
-                        eventArgs.Magnitude = "";
-                    }
-                    if (eventArgs.InformationType == QuakeInformationType.Destination)
-                    {
-                        eventArgs.Scale = "3以上";
-                    }
-
-                    if (eventArgs.InformationType == QuakeInformationType.Unknown) { continue; }
-                    AddHistory(eventArgs);
+                    AddUserquakeHistory(evaluation);
                 }
-
-                if (item is JMATsunami tsunami)
+                else if (eventArgs != null)
                 {
-                    var eventArgs = new EPSPTsunamiEventArgs()
-                    {
-                        IsCancelled = tsunami.Cancelled,
-                        ReceivedAt = DateTime.Parse(tsunami.Time),
-                        RegionList = tsunami.Areas.Select(e => new TsunamiForecastRegion()
-                        {
-                            IsImmediately = e.Immediate,
-                            Category = e.Grade switch {
-                                "MajorWarning" => TsunamiCategory.MajorWarning,
-                                "Warning" => TsunamiCategory.Warning,
-                                "Watch" => TsunamiCategory.Advisory,
-                                _ => TsunamiCategory.Unknown,
-                            },
-                            Region = e.Name
-                        }).ToList(),
-                    };
                     AddHistory(eventArgs);
-                }
-
-                if (item is EEWDetection eewDetection)
-                {
-
-                    var eventArgs = new EPSPEEWTestEventArgs()
-                    {
-                        IsTest = !(eewDetection.Type == "Full"),
-                        ReceivedAt = DateTime.Parse(eewDetection.Time),
-                    };
-                    if (eventArgs.IsTest) { continue; }
-                    AddHistory(eventArgs);
-                }
-
-                if (item is EEW eew)
-                {
-                    var serial = 1;
-                    int.TryParse(eew.Issue.Serial, out serial);
-
-                    var eventArgs = new EPSPEEWEventArgs()
-                    {
-                        IsTest = false,
-                        IsCancelled = eew.Cancelled,
-                        IsFollowUp = serial > 1,
-                        ReceivedAt = DateTime.Parse(eew.Time),
-                        Hypocenter = EEWConverter.GetHypocenterCode(eew.Earthquake?.Hypocenter?.ReduceName),
-                        // 電文上は「奄美」と記載されるが、一定の表記揺れを吸収したうえで表示上は「奄美群島」とする。
-                        Areas = (eew.Areas ?? Array.Empty<EEWArea>()).Select(e => e.Pref).Distinct().Select(e => EEWConverter.GetAreaCode(e.Replace("奄美(群島)","奄美").Replace("奄美群島","奄美").Replace("奄美","奄美群島"))).ToArray(),
-                    };
-                    AddHistory(eventArgs);
-                }
-
-                if (item is UserquakeEvaluation evaluation)
-                {
-                    if (evaluation.Confidence <= 0) { continue; }
-
-                    var eventArgs = new UserquakeEvaluateEventArgs()
-                    {
-                        // XXX: JSON deserializer 側で DateTime にしておいてほしいかも
-                        StartedAt = DateTime.Parse(evaluation.StartedAt),
-                        UpdatedAt = DateTime.Parse(evaluation.UpdatedAt),
-                        Count = evaluation.Count,
-                        Confidence = evaluation.Confidence,
-                        AreaConfidences = evaluation.AreaConfidences.Where(e => e.Value.Confidence >= 0).ToDictionary(e => e.Key.PadLeft(3, '0'), e => new UserquakeEvaluationArea() { AreaCode = e.Key.PadLeft(3, '0'), Confidence = e.Value.Confidence, Count = e.Value.Count } as IUserquakeEvaluationArea)
-                    };
-
-                    AddUserquakeHistory(eventArgs);
                 }
             }
-
             viewModel.InformationViewModel.SelectedIndex = 0;
         }
 
-        private static string ConvertScale(int scale)
-        {
-            return scale switch
-            {
-                10 => "1",
-                20 => "2",
-                30 => "3",
-                40 => "4",
-                45 => "5弱",
-                50 => "5強",
-                55 => "6弱",
-                60 => "6強",
-                70 => "7",
-                46 => "5弱以上（推定）",
-                _ => "不明",
-            };
-        }
+        private static string ConvertScale(int scale) => TrainingFeedClient.ConvertScale(scale);
 
         private static void Window_OnUserquake(object sender, EventArgs e)
         {
-            client.SendUserquake();
-            MessageBox.Show("地震感知情報を発信しました。", "P2P地震情報", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("訓練専用版では地震感知情報を発信しません。", "揺想訓練ピア（訓練専用）", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private static void Client_ConnectionsChanged(object sender, EventArgs e)
         {
             App.Current.Dispatcher.Invoke(() =>
             {
-                viewModel.StatusViewModel.Connections = $"{client.Connections} / {client.MaxConnections} ピア";
+                viewModel.StatusViewModel.Connections = "訓練配信のみ";
             });
         }
 
@@ -597,8 +406,8 @@ namespace WpfClient
         {
             App.Current.Dispatcher.Invoke(() =>
             {
-                viewModel.NumberOfPeersLabel = $"{client.PeerCount} ピア";
-                viewModel.StatusViewModel.NumberOfPeers = $"{client.PeerCount} ピア";
+                viewModel.NumberOfPeersLabel = "訓練専用";
+                viewModel.StatusViewModel.NumberOfPeers = $"127.0.0.1:{configuration.TrainingPort}（模擬配信）";
 
                 var epspAreas = Resource.epsp_area.Split('\n').Skip(1).Select(e => e.Split(',')).ToDictionary(e => e[0], e => e[4]);
 
@@ -619,93 +428,11 @@ namespace WpfClient
             });
         }
 
-        private static async void Client_StateChanged(object sender, EventArgs e)
+        private static void Client_StateChanged(object sender, EventArgs e)
         {
-            // 未接続、切断中 = 切断アイコン
-            var status = ChoiceByState(
-                disconnected: "未接続",
-                disconnecting: "切断中...",
-                connecting: "接続中...",
-                connected: "接続済み",
-                noConnection: "接続なし"
-                );
-
-            // 情報更新 -----
-            if (status == "接続済み")
-            {
-                if (configuration.DisconnectionComplement && DateTime.Now.Subtract(latestConnected).TotalMinutes >= 30)
-                {
-                    RefreshInformation();
-                }
-
-                latestConnected = DateTime.Now;
-            }
-
-            // 表示更新 -----
-            var statusIconGlyph = ChoiceByState(
-                disconnected: "\xF384",
-                disconnecting: "\xF384",
-                connecting: "\xF384",
-                connected: "\xEC27",
-                noConnection: "\xF384"
-                );
-
-            var statusTitle = ChoiceByState(
-                disconnected: "サーバーに接続できません。",
-                disconnecting: "切断しています...",
-                connecting: "接続を開始しています...",
-                connected: "正常に接続されています。",
-                noConnection: "ピアと接続されていません。"
-                );
-
-            var statusDescription = ChoiceByState(
-                disconnected: "サーバーに接続できないため、P2P地震情報のネットワークに接続できませんでした。自動的にリトライします。",
-                disconnecting: "P2P地震情報のネットワークから切断しようとしています。",
-                connecting: "P2P地震情報のネットワークへ接続しようとしています。",
-                connected: "P2P地震情報のネットワークに接続されており、最新の情報をリアルタイムに受信できる状態です。",
-                noConnection: "ピアと接続されていないため、最新の情報が受信できません。自動的にリトライします。"
-                );
-
-            var portStatus = "-";
-            if (client.ReadonlyState.GetType().Name == "ConnectedState")
-            {
-                portStatus = client.IsPortOpened ? "開放" : "未開放";
-            }
-
-            var hasValidKey =
-                client.Key != null && !client.Key.IsExpired(client.CalcNowProtocolTime());
-
-            App.Current.Dispatcher.Invoke(() =>
-            {
-                viewModel.Status = status;
-                viewModel.StatusIconGlyph = statusIconGlyph;
-                viewModel.PortStatus = $"ポート: {portStatus}";
-                viewModel.CanSendUserquake = hasValidKey;
-
-                viewModel.StatusViewModel.PortStatus = portStatus;
-                viewModel.StatusViewModel.KeyStatus = hasValidKey ? "有効" : "無効";
-                viewModel.StatusViewModel.StatusTitle = statusTitle;
-                viewModel.StatusViewModel.StatusDescription = statusDescription;
-            });
-
-            // 初回の接続済み遷移、または 7 日経過後の遷移だった場合、アップデートチェック
-            if (status == "接続済み" && DateTime.Now.Subtract(latestUpdateCheck).TotalDays >= 7)
-            {
-                var result = await UpdateClient.Check();
-                viewModel.ShowUpdateLink = (result.Length > 0) ? Visibility.Visible : Visibility.Hidden;
-                latestUpdateCheck = DateTime.Now;
-            }
+            // 訓練専用版: 状態表示は TrainingFeedClient.ConnectionChanged で行う。
+            // 自動更新の確認は行わない。
         }
 
-        private static string ChoiceByState(string disconnected, string disconnecting, string connecting, string connected, string noConnection)
-        {
-            return client.ReadonlyState.GetType().Name switch
-            {
-                "DisconnectedState" => disconnected,
-                "DisconnectingState" => disconnecting,
-                "ConnectingState" => connecting,
-                _ => client.Connections > 0 ? connected : noConnection
-            };
-        }
     }
 }

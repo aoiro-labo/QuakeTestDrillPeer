@@ -25,7 +25,7 @@ namespace Client {
         
         [global::System.Configuration.ApplicationScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("p2pquake.ddo.jp:6910,www.p2pquake.net:6910,p2pquake.info:6910,p2pquake.xyz:6910")]
+        [global::System.Configuration.DefaultSettingValueAttribute("127.0.0.1:6910")]
         public string servers {
             get {
                 return ((string)(this["servers"]));

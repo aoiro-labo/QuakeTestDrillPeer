@@ -212,6 +212,10 @@ namespace Client.App
 
         public bool Connect()
         {
+            // 訓練専用版: 実P2Pネットワーク・実サーバーへは接続しない。
+            // 受信は揺想 Yuresou の模擬配信から Inject* 経由で行う。
+            return false;
+#pragma warning disable CS0162
             if (!CanConnect)
             {
                 return false;
@@ -220,7 +224,15 @@ namespace Client.App
             peerContext.DisconnectAll();
             maintainTimer.Start();
             return true;
+#pragma warning restore CS0162
         }
+
+        // 訓練配信（模擬P2P地震情報）から受け取った情報を、通常の受信と同じ経路で流す
+        public void InjectEarthquake(EPSPQuakeEventArgs e) => OnEarthquake(this, e);
+        public void InjectTsunami(EPSPTsunamiEventArgs e) => OnTsunami(this, e);
+        public void InjectEEW(EPSPEEWEventArgs e) => OnEEW(this, e);
+        public void InjectEEWTest(EPSPEEWTestEventArgs e) => OnEEWTest(this, e);
+        public void InjectUserquakeEvaluation(UserquakeEvaluateEventArgs e) => OnNewUserquakeEvaluation(this, e);
 
         public bool Disconnect()
         {
@@ -248,6 +260,9 @@ namespace Client.App
 
         public bool SendUserquake()
         {
+            // 訓練専用版: 地震感知情報は発信しない
+            return false;
+#pragma warning disable CS0162
             if (Key == null)
             {
                 return false;
@@ -288,6 +303,7 @@ namespace Client.App
                 userquakeAggregator.AddUserquake(CalcNowProtocolTime(), FormattedAreaCode, new Dictionary<string, int>(areaPeerDictionary));
 
             return true;
+#pragma warning restore CS0162
         }
 
         public void TestEarthquake(string scale)
@@ -300,7 +316,7 @@ namespace Client.App
                 IsCorrection = false,
                 IsExpired = false,
                 IsInvalidSignature = false,
-                IssueFrom = "P2P地震情報",
+                IssueFrom = "揺想訓練ピア（訓練）",
                 Latitude = "35.69",
                 Longitude = "139.69",
                 Magnitude = "0.0",

@@ -9,7 +9,7 @@
         xmlns:local="clr-namespace:WpfClient"
         mc:Ignorable="d"
         Closing="Window_Closing"
-        Title="P2P地震情報"
+        Title="揺想訓練ピア（訓練専用）"
         Height="480" Width="800"
         MinHeight="180" MinWidth="480">
     <Window.DataContext>
@@ -40,15 +40,25 @@
                                    VerticalAlignment="Center" />
                     </ui:SimpleStackPanel>
                     -->
-                    <TextBlock VerticalAlignment="Center" Visibility="{Binding ShowUpdateLink}" d:Visibility="Visible">
-                        <Hyperlink Click="UpdateHyperlink_Click">アップデートがあります</Hyperlink>
-                    </TextBlock>
+                    <TextBlock VerticalAlignment="Center" Text="訓練専用" FontWeight="Bold"
+                               Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}" />
                     <TextBlock Text="{Binding PortStatus}" d:Text="ポート: 未開放" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding NumberOfPeersLabel}" d:Text="2,345 ピア"  VerticalAlignment="Center" />
-                    <Button Content="揺れた！" Click="ShakeButton_Click" d:IsEnabled="True" Style="{DynamicResource AccentButtonStyle}" ToolTip="揺れたことを伝えます。" />
+                    <Button Content="揺れた！（訓練では発信しません）" Click="ShakeButton_Click" IsEnabled="False" ToolTip="訓練専用版では地震感知情報を発信しません。" />
                 </ui:SimpleStackPanel>
             </ui:NavigationView.PaneFooter>
         </ui:NavigationView>
-        <Frame NavigationUIVisibility="Hidden" Source="{Binding PageFileName}" Navigated="Frame_Navigated" Navigating="Frame_Navigating" />
+        <Grid>
+            <Frame NavigationUIVisibility="Hidden" Source="{Binding PageFileName}" Navigated="Frame_Navigated" Navigating="Frame_Navigating" />
+            <!-- 訓練表示（設定で消せない） -->
+            <TextBlock Text="訓練" FontSize="120" FontWeight="Bold" Opacity="0.14"
+                       Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       IsHitTestVisible="False" />
+            <Border Background="#C62828" HorizontalAlignment="Left" VerticalAlignment="Top"
+                    Margin="8" Padding="8,2" CornerRadius="4" IsHitTestVisible="False">
+                <TextBlock Text="訓練専用・実情報ではありません" Foreground="White" FontWeight="Bold" />
+            </Border>
+        </Grid>
     </DockPanel>
 </Window>

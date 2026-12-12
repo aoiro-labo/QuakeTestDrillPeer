@@ -23,7 +23,7 @@ namespace Updater
             Success,
         }
 
-        private static string UpdateUri = "https://www.p2pquake.net/update";
+        private static string UpdateUri = "http://127.0.0.1:8765/update-disabled"; // 訓練専用版: 自動更新は無効
         private static HttpClient Client = new HttpClient() { Timeout = TimeSpan.FromSeconds(30) };
 
         public static async Task<UpdateEntry[]> Check()
