@@ -20,14 +20,35 @@ P2P地震情報の見た目と操作感のまま、接続先だけを模擬接�
   合わせ、全メッセージに `training: true` が付きます。
 - 自動更新、クラッシュ送信（Sentry）、ポート開放・UPnPは無効です。
 
+## 通信仕様
+
+模擬接続先が用意する経路は次のとおりです。詳細は[模擬接続の飛ばし方](docs/mock-connection.md)にあります。
+
+- 地震情報・津波情報・緊急地震速報・地震感知情報（JSON API v2 形式、履歴とWebSocket）
+- ピア状態（接続総数・地域別ピア数）
+- 「揺れた！」の受付（模擬接続先へだけ送信）
+
 ## 関連ソフト・資料
 
 - [Yuresou](https://github.com/aoiro-labo/Yuresou)
   疑似電文を作って模擬配信するシナリオ作成ソフトです。QTDPの模擬接続先として使えます。
 - [Quake Test Drill Viewer from KEVi（QTDV）](https://github.com/aoiro-labo/QuakeTestDrillViewer)
   KyoshinEewViewer for ingen をもとにした訓練・検証専用の派生です。
-- [模擬接続の飛ばし方](docs/mock-connection.md)
+- [模擬接続の飛ばし方](https://github.com/aoiro-labo/QuakeTestDrillPeer/blob/training-peer/docs/mock-connection.md)
   Yuresouを使わずに模擬配信を用意する場合の接続先・形式・訓練標記と、電文リファレンスへのリンク集です。
+
+## ビルド
+
+.NET 6 SDK が必要です（WPFクライアントのターゲットは `net6.0-windows10.0.18362.0`）。
+
+```powershell
+git clone https://github.com/aoiro-labo/QuakeTestDrillPeer.git
+cd QuakeTestDrillPeer
+git checkout training-peer
+dotnet build WpfClient/WpfClient.csproj -c Release
+```
+
+生成される実行ファイルは `QTDP.exe` です。
 
 ## ライセンス
 
