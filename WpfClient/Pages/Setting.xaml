@@ -56,7 +56,7 @@
             <ScrollViewer Visibility="{Binding BootVisibility}" d:Visibility="Visible">
                 <ui:SimpleStackPanel x:Name="起動" Spacing="16" Margin="16">
                     <TextBlock Text="起動" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <Label Content="Windows 起動時に揺想訓練ピアを開始する" />
+                    <Label Content="Windows 起動時に Quake Test Drill Peer を開始する" />
                     <ui:ToggleSwitch IsOn="{Binding Path=BootAtStartup, Mode=TwoWay}" />
                     <Label Content="起動時に最小化する" />
                     <ui:ToggleSwitch IsOn="{Binding Path=MinimizeAtBoot, Mode=TwoWay}" />
@@ -67,7 +67,7 @@
             <ScrollViewer Visibility="{Binding ConnectionVisibility}" d:Visibility="Hidden">
                 <ui:SimpleStackPanel x:Name="接続" Spacing="16" Margin="16">
                     <TextBlock Text="接続" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock Text="訓練専用版は実P2Pネットワークへ接続しません。揺想 Yuresou の模擬配信（127.0.0.1）だけを受信します。" TextWrapping="Wrap" />
+                    <TextBlock Text="訓練専用版は実P2Pネットワークへ接続しません。模擬接続先の配信（127.0.0.1）だけを受信します。" TextWrapping="Wrap" />
                     <Label Content="ポートを開放する" />
                     <ui:ToggleSwitch IsOn="{Binding Path=PortOpen, Mode=TwoWay}" IsEnabled="False" />
                     <CheckBox Content="UPnP 機能を使用する" IsChecked="{Binding Path=UseUPnP, Mode=TwoWay}" IsEnabled="{Binding PortOpen}" />

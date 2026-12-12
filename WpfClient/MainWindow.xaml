@@ -9,7 +9,7 @@
         xmlns:local="clr-namespace:WpfClient"
         mc:Ignorable="d"
         Closing="Window_Closing"
-        Title="揺想訓練ピア（訓練専用）"
+        Title="Quake Test Drill Peer"
         Height="480" Width="800"
         MinHeight="180" MinWidth="480">
     <Window.DataContext>
@@ -42,9 +42,7 @@
                     -->
                     <TextBlock VerticalAlignment="Center" Text="訓練専用" FontWeight="Bold"
                                Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}" />
-                    <TextBlock Text="{Binding PortStatus}" d:Text="ポート: 未開放" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding NumberOfPeersLabel}" d:Text="2,345 ピア"  VerticalAlignment="Center" />
-                    <Button Content="揺れた！（訓練では発信しません）" Click="ShakeButton_Click" IsEnabled="False" ToolTip="訓練専用版では地震感知情報を発信しません。" />
+                    <TextBlock Text="{Binding PortStatus}" d:Text="接続先: 127.0.0.1:8765" VerticalAlignment="Center" />
                 </ui:SimpleStackPanel>
             </ui:NavigationView.PaneFooter>
         </ui:NavigationView>

@@ -213,7 +213,7 @@ namespace Client.App
         public bool Connect()
         {
             // 訓練専用版: 実P2Pネットワーク・実サーバーへは接続しない。
-            // 受信は揺想 Yuresou の模擬配信から Inject* 経由で行う。
+            // 受信は模擬接続先の配信から Inject* 経由で行う。
             return false;
 #pragma warning disable CS0162
             if (!CanConnect)
@@ -316,7 +316,7 @@ namespace Client.App
                 IsCorrection = false,
                 IsExpired = false,
                 IsInvalidSignature = false,
-                IssueFrom = "揺想訓練ピア（訓練）",
+                IssueFrom = "Quake Test Drill Peer（訓練）",
                 Latitude = "35.69",
                 Longitude = "139.69",
                 Magnitude = "0.0",

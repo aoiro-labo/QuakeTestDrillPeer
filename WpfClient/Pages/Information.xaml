@@ -123,9 +123,8 @@
         <WpfClient:InformationViewModel/>
     </Page.DataContext>
     <DockPanel>
-        <ScrollViewer DockPanel.Dock="Left" Width="180">
-            <StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="8">
+        <DockPanel DockPanel.Dock="Left" Width="180">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8">
                     <TextBlock Text="情報" Style="{StaticResource SubtitleTextBlockStyle}" Width="124" />
                     <!--
                     <Button Padding="4" Click="RefreshButton_Click">
@@ -151,8 +150,7 @@
                         </ui:ListView.ItemContainerStyle>
                     </ui:ListView>
                 </Grid>
-            </StackPanel>
-        </ScrollViewer>
+        </DockPanel>
         <Border>
             <Grid>
                 <Frame NavigationUIVisibility="Hidden" Source="{Binding ItemPageName}" Navigated="Frame_Navigated" SizeChanged="Frame_SizeChanged" Navigating="Frame_Navigating" />

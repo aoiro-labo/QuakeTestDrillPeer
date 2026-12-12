@@ -51,9 +51,10 @@ namespace WpfClient.EPSPDataView
 
         public bool IsExpanded { get; init; }
 
-        public List<DetailItemView> DetailItemViewList
-        {
-            get
+        private List<DetailItemView> detailItemViewList;
+        public List<DetailItemView> DetailItemViewList => detailItemViewList ??= BuildDetailItemViewList();
+
+        private List<DetailItemView> BuildDetailItemViewList()
             {
                 var list = new List<DetailItemView>();
 
@@ -101,11 +102,11 @@ namespace WpfClient.EPSPDataView
 
                 return list;
             }
-        }
 
-        public BitmapImage BitmapImage
-        {
-            get
+        private BitmapImage bitmapImage;
+        public BitmapImage BitmapImage => bitmapImage ??= BuildBitmapImage();
+
+        private BitmapImage BuildBitmapImage()
             {
                 if (EventArgs == null) { return null; }
 
@@ -124,9 +125,9 @@ namespace WpfClient.EPSPDataView
                 bitmapImage.BeginInit();
                 bitmapImage.StreamSource = png;
                 bitmapImage.EndInit();
+                bitmapImage.Freeze();
                 return bitmapImage;
             }
-        }
 
         private IList<ObservationPoint> GenerateObservationPoints()
         {

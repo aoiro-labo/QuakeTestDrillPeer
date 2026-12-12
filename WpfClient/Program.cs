@@ -54,7 +54,7 @@ namespace WpfClient
             configuration = ConfigurationManager.Configuration;
 
 
-            using var mutex = new Mutex(false, "YuresouTrainingPeer");
+            using var mutex = new Mutex(false, "QTDP");
             bool hasHandle = false;
             try
             {
@@ -77,14 +77,14 @@ namespace WpfClient
                 }
                 catch (TimeoutException)
                 {
-                    MessageBox.Show("既に起動しています。", "揺想訓練ピア（訓練専用）");
+                    MessageBox.Show("既に起動しています。", "Quake Test Drill Peer");
                 }
                 return;
             }
             Task.Run(() => { RunNamedPipe(); });
 
             // 訓練専用版: 自動更新・クラッシュ送信は行わない
-            Task.Run(() => { BootTrainingPeer(); });
+            Task.Run(() => { BootDrillPeer(); });
 
             App app = new();
             app.InitializeComponent();
@@ -145,7 +145,7 @@ namespace WpfClient
             }
         }
 
-        private static void BootTrainingPeer()
+        private static void BootDrillPeer()
         {
             client = new MediatorContext();
 
@@ -202,8 +202,8 @@ namespace WpfClient
             player = new Player(configuration, client);
 
             // 訓練専用版: 実P2Pネットワークへは接続せず、
-            // 揺想 Yuresou の模擬配信（127.0.0.1）だけを受信する
-            TrainingFeedClient.ConnectionChanged += (sender2, connected) =>
+            // 模擬接続先の配信（127.0.0.1）だけを受信する
+            DrillFeedClient.ConnectionChanged += (sender2, connected) =>
             {
                 App.Current.Dispatcher.Invoke(() =>
                 {
@@ -213,18 +213,18 @@ namespace WpfClient
                     viewModel.NumberOfPeersLabel = "訓練専用";
                     viewModel.CanSendUserquake = false;
                     viewModel.StatusViewModel.NumberOfPeers = $"127.0.0.1:{configuration.TrainingPort}（模擬配信）";
-                    viewModel.StatusViewModel.Connections = connected ? "受信中" : "未接続（Yuresouの訓練報APIを確認）";
+                    viewModel.StatusViewModel.Connections = connected ? "受信中" : "未接続（模擬接続先を確認）";
                     viewModel.StatusViewModel.PortStatus = "開放しません";
                     viewModel.StatusViewModel.KeyStatus = "発信しません";
                     viewModel.StatusViewModel.StatusTitle = connected
                         ? "訓練配信に接続されています。"
                         : "訓練配信に接続されていません。";
                     viewModel.StatusViewModel.StatusDescription =
-                        "実P2Pネットワーク・実サーバーへは接続しません。揺想 Yuresou の模擬配信だけを受信します。表示される情報はすべて訓練用です。";
+                        "実P2Pネットワーク・実サーバーへは接続しません。模擬接続先の配信だけを受信します。表示される情報はすべて訓練用です。";
                 });
                 if (connected) { RefreshInformation(); }
             };
-            TrainingFeedClient.Start(client, configuration.TrainingPort);
+            DrillFeedClient.Start(client, configuration.TrainingPort);
             ReadHistories();
         }
 
@@ -363,7 +363,7 @@ namespace WpfClient
                 await ReadAndAddHistories();
             } catch (Exception)
             {
-                // Yuresou 未起動時は履歴なしで続行する
+                // 模擬接続先が未起動時は履歴なしで続行する
             } finally
             {
                 viewModel.InformationViewModel.IsLoading = false;
@@ -374,7 +374,7 @@ namespace WpfClient
             var items = await JsonApi.Client.Get(100, 0, Code.Earthquake, Code.Tsunami, Code.EEW, Code.UserquakeEvaluation);
             foreach (var item in items.Reverse())
             {
-                var eventArgs = TrainingFeedClient.Convert(item);
+                var eventArgs = DrillFeedClient.Convert(item);
                 if (eventArgs is UserquakeEvaluateEventArgs evaluation)
                 {
                     AddUserquakeHistory(evaluation);
@@ -387,11 +387,11 @@ namespace WpfClient
             viewModel.InformationViewModel.SelectedIndex = 0;
         }
 
-        private static string ConvertScale(int scale) => TrainingFeedClient.ConvertScale(scale);
+        private static string ConvertScale(int scale) => DrillFeedClient.ConvertScale(scale);
 
         private static void Window_OnUserquake(object sender, EventArgs e)
         {
-            MessageBox.Show("訓練専用版では地震感知情報を発信しません。", "揺想訓練ピア（訓練専用）", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("訓練専用版では地震感知情報を発信しません。", "Quake Test Drill Peer", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private static void Client_ConnectionsChanged(object sender, EventArgs e)
@@ -430,7 +430,7 @@ namespace WpfClient
 
         private static void Client_StateChanged(object sender, EventArgs e)
         {
-            // 訓練専用版: 状態表示は TrainingFeedClient.ConnectionChanged で行う。
+            // 訓練専用版: 状態表示は DrillFeedClient.ConnectionChanged で行う。
             // 自動更新の確認は行わない。
         }
 

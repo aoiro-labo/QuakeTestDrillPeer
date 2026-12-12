@@ -4,7 +4,7 @@ namespace IPC
 {
     public static class Const
     {
-        public const string Name = "yuresou-training-peer-ipc";
+        public const string Name = "qtdp-ipc";
     }
 
     public record Message(Method Method);

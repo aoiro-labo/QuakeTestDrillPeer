@@ -21,11 +21,11 @@ using TsunamiCategory = Client.Peer.TsunamiCategory;
 namespace WpfClient
 {
     /// <summary>
-    /// 訓練専用版の受信経路。揺想 Yuresou の模擬P2P地震情報配信
+    /// 訓練専用版の受信経路。模擬接続先のP2P地震情報配信
     /// （127.0.0.1 の /p2pquake/v2/ws）だけに接続し、実P2Pネットワーク・
     /// 実サーバーへは接続しない。切断時は数秒おきに再接続する。
     /// </summary>
-    public static class TrainingFeedClient
+    public static class DrillFeedClient
     {
         public static event EventHandler<bool> ConnectionChanged = (s, e) => { };
 
@@ -57,7 +57,7 @@ namespace WpfClient
                     }
                     catch
                     {
-                        // Yuresou 未起動・再起動中など。再接続を続ける
+                        // 模擬接続先が未起動・再起動中など。再接続を続ける
                     }
                     ConnectionChanged(null, false);
                     await Task.Delay(3000);

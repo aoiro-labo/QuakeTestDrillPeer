@@ -47,7 +47,7 @@
                     <TextBlock Text="{Binding PortStatus}" d:Text="未開放" Grid.Column="1" Grid.Row="2" />
                     <TextBlock Text="{Binding KeyStatus}" d:Text="有効" Grid.Column="1" Grid.Row="3" />
                 </Grid>
-                <TextBlock Text="{Binding Version}" d:Text="揺想訓練ピア（訓練専用）" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <TextBlock Text="{Binding Version}" d:Text="Quake Test Drill Peer" Style="{StaticResource SubtitleTextBlockStyle}" />
                 <Grid>
                     <Grid.Resources>
                         <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
@@ -77,7 +77,7 @@
                     <TextBlock Text="派生元:" Grid.Column="0" Grid.Row="1" />
                     <TextBlock Text="ライセンス:" Grid.Column="0" Grid.Row="2" />
 
-                    <TextBlock Text="実P2Pネットワーク・実サーバーへは接続しません。揺想 Yuresou の模擬配信だけを受信します。" Grid.Column="1" Grid.Row="0" TextWrapping="Wrap" />
+                    <TextBlock Text="実P2Pネットワーク・実サーバーへは接続しません。模擬接続先の配信だけを受信します。" Grid.Column="1" Grid.Row="0" TextWrapping="Wrap" />
                     <ui:HyperlinkButton Content="P2P地震情報（epsp-peer-cs）" NavigateUri="https://github.com/p2pquake/epsp-peer-cs" Grid.Column="1" Grid.Row="1" Cursor="Hand" />
                     <ui:HyperlinkButton Content="ライセンスを表示" Click="ShowLicenseButton_Click" Grid.Column="1" Grid.Row="2" />
                 </Grid>

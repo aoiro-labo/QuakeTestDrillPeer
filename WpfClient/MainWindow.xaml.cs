@@ -100,7 +100,7 @@ namespace WpfClient
             icon = new NotifyIcon()
             {
                 Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath),
-                Text = "揺想訓練ピア（訓練専用）",
+                Text = "Quake Test Drill Peer",
                 Visible = true,
             };
             icon.MouseDoubleClick += NotifyIcon_MouseDoubleClick;

@@ -99,9 +99,10 @@ namespace WpfClient.EPSPDataView
             }
         }
 
-        public BitmapImage BitmapImage
-        {
-            get
+        private BitmapImage bitmapImage;
+        public BitmapImage BitmapImage => bitmapImage ??= BuildBitmapImage();
+
+        private BitmapImage BuildBitmapImage()
             {
                 if (EventArgs == null) { return null; }
 
@@ -119,13 +120,14 @@ namespace WpfClient.EPSPDataView
                 bitmapImage.BeginInit();
                 bitmapImage.StreamSource = png;
                 bitmapImage.EndInit();
+                bitmapImage.Freeze();
                 return bitmapImage;
             }
-        }
 
-        public BitmapImage EmptyBitmapImage
-        {
-            get
+        private BitmapImage emptyBitmapImage;
+        public BitmapImage EmptyBitmapImage => emptyBitmapImage ??= BuildEmptyBitmapImage();
+
+        private BitmapImage BuildEmptyBitmapImage()
             {
                 if (EventArgs == null) { return null; }
 
@@ -144,13 +146,14 @@ namespace WpfClient.EPSPDataView
                 bitmapImage.BeginInit();
                 bitmapImage.StreamSource = png;
                 bitmapImage.EndInit();
+                bitmapImage.Freeze();
                 return bitmapImage;
             }
-        }
 
-        public List<DetailItemView> DetailItemViewList
-        {
-            get
+        private List<DetailItemView> detailItemViewList;
+        public List<DetailItemView> DetailItemViewList => detailItemViewList ??= BuildDetailItemViewList();
+
+        private List<DetailItemView> BuildDetailItemViewList()
             {
                 var list = new List<DetailItemView>();
                 if (EventArgs is null)
@@ -208,6 +211,5 @@ namespace WpfClient.EPSPDataView
 
                 return list;
             }
-        }
     }
 }

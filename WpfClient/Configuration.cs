@@ -107,7 +107,7 @@ namespace WpfClient
 
         public bool MinimizeAtBoot { get; set; } = false;
         public bool AutoUpdate { get; set; } = false; // 訓練専用版: 自動更新は無効
-        // 揺想 Yuresou 訓練報APIのポート（接続先は127.0.0.1固定）
+        // 模擬接続先のポート（接続先は127.0.0.1固定）
         public int TrainingPort { get; set; } = 8765;
 
         // 接続

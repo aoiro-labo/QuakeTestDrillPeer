@@ -27,7 +27,7 @@ namespace JsonApi
         };
         static readonly HttpClient client = new(handler);
 
-        // 訓練専用: 接続先は揺想 Yuresou の模擬配信（127.0.0.1）に固定する。実APIへは接続しない。
+        // 訓練専用: 接続先は模擬接続先の配信（127.0.0.1）に固定する。実APIへは接続しない。
         public static string BaseUrl { get; set; } = "http://127.0.0.1:8765/p2pquake/v2";
 
         public async static Task<BasicData[]> Get(int limit = 100, int offset = 0, params Code[] codes)

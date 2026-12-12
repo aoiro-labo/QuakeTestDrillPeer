@@ -70,7 +70,7 @@ namespace WpfClient
             }
         }
 
-        private string statusDescription = "揺想訓練ピアを起動しました。揺想 Yuresou の模擬配信（127.0.0.1）へ接続します。";
+        private string statusDescription = "Quake Test Drill Peer を起動しました。模擬接続先の配信（127.0.0.1）へ接続します。";
         public string StatusDescription
         {
             get { return statusDescription; }
@@ -86,7 +86,7 @@ namespace WpfClient
             get
             {
                 var info = FileVersionInfo.GetVersionInfo(Environment.ProcessPath);
-                return $"揺想訓練ピア（訓練専用） Beta{info.ProductMinorPart/10.0:0.0}(Rev{info.ProductBuildPart:00})";
+                return $"Quake Test Drill Peer Beta{info.ProductMinorPart/10.0:0.0}(Rev{info.ProductBuildPart:00})";
             }
         }
 
