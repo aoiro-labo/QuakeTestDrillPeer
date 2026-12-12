@@ -37,10 +37,10 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <TextBlock Text="接続先:" Grid.Column="0" Grid.Row="0" />
-                    <TextBlock Text="受信状態:" Grid.Column="0" Grid.Row="1" />
+                    <TextBlock Text="接続総数:" Grid.Column="0" Grid.Row="0" />
+                    <TextBlock Text="自ピアとの接続数:" Grid.Column="0" Grid.Row="1" />
                     <TextBlock Text="ポート:" Grid.Column="0" Grid.Row="2" />
-                    <TextBlock Text="発信:" Grid.Column="0" Grid.Row="3" />
+                    <TextBlock Text="鍵の状態:" Grid.Column="0" Grid.Row="3" />
 
                     <TextBlock Text="{Binding NumberOfPeers}" d:Text="2,345 ピア" Grid.Column="1" Grid.Row="0" />
                     <TextBlock Text="{Binding Connections}" d:Text="4 / 12 ピア" Grid.Column="1" Grid.Row="1" />
@@ -87,7 +87,7 @@
             <Image Source="{Binding BitmapImage}" Stretch="Uniform" />
             <ScrollViewer MaxWidth="180" HorizontalAlignment="Right" Background="{DynamicResource SystemControlPageBackgroundAltMediumBrush}">
                 <ui:SimpleStackPanel Spacing="12" Margin="16">
-                    <TextBlock Text="訓練配信" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Text="ピア分布データ" Style="{StaticResource SubtitleTextBlockStyle}" />
                     <TextBlock
                         Text="{Binding AreapeerText}"
                         d:Text="地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;地域未設定: 10ピア&#10;"

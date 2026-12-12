@@ -207,24 +207,52 @@ namespace WpfClient
             {
                 App.Current.Dispatcher.Invoke(() =>
                 {
-                    viewModel.Status = connected ? "訓練配信に接続中" : "訓練配信に未接続";
+                    viewModel.Status = connected ? "接続済み" : "未接続";
                     viewModel.StatusIconGlyph = connected ? "\xEC27" : "\xF384";
-                    viewModel.PortStatus = $"接続先: 127.0.0.1:{configuration.TrainingPort}";
-                    viewModel.NumberOfPeersLabel = "訓練専用";
-                    viewModel.CanSendUserquake = false;
-                    viewModel.StatusViewModel.NumberOfPeers = $"127.0.0.1:{configuration.TrainingPort}（模擬配信）";
-                    viewModel.StatusViewModel.Connections = connected ? "受信中" : "未接続（模擬接続先を確認）";
-                    viewModel.StatusViewModel.PortStatus = "開放しません";
-                    viewModel.StatusViewModel.KeyStatus = "発信しません";
+                    viewModel.PortStatus = "ポート: 未開放";
+                    viewModel.CanSendUserquake = connected;
+                    viewModel.StatusViewModel.PortStatus = "未開放";
+                    viewModel.StatusViewModel.KeyStatus = "有効";
                     viewModel.StatusViewModel.StatusTitle = connected
-                        ? "訓練配信に接続されています。"
-                        : "訓練配信に接続されていません。";
-                    viewModel.StatusViewModel.StatusDescription =
-                        "実P2Pネットワーク・実サーバーへは接続しません。模擬接続先の配信だけを受信します。表示される情報はすべて訓練用です。";
+                        ? "正常に接続されています。"
+                        : "ピアと接続されていません。";
+                    viewModel.StatusViewModel.StatusDescription = connected
+                        ? "模擬P2Pネットワークに接続しており、最新の情報をリアルタイムに受信できる状態です。表示される情報はすべて訓練用です。"
+                        : "ピアと接続されていないため、最新の情報が受信できません。自動的にリトライします。";
+                    if (!connected)
+                    {
+                        viewModel.NumberOfPeersLabel = "- ピア";
+                        viewModel.StatusViewModel.NumberOfPeers = "- ピア";
+                        viewModel.StatusViewModel.Connections = "- / 4 ピア";
+                    }
                 });
                 if (connected) { RefreshInformation(); }
             };
-            DrillFeedClient.Start(client, configuration.TrainingPort);
+            DrillFeedClient.PeerStatusChanged += (sender2, peers) =>
+            {
+                App.Current.Dispatcher.Invoke(() =>
+                {
+                    viewModel.NumberOfPeersLabel = $"{peers.Total:N0} ピア";
+                    viewModel.StatusViewModel.NumberOfPeers = $"{peers.Total:N0} ピア";
+                    viewModel.StatusViewModel.Connections = $"{peers.Connections} / {peers.MaxConnections} ピア";
+
+                    var epspAreas = Resource.epsp_area.Split('\n').Skip(1).Select(e => e.Split(',')).ToDictionary(e => e[0], e => e[4]);
+                    viewModel.StatusViewModel.AreapeerText = String.Join("\n", peers.Areas.Where(e => epspAreas.ContainsKey(e.Key)).OrderBy(e => e.Key).Select((area) => $"{epspAreas[area.Key]}: {area.Value}ピア"));
+
+                    var mapDrawer = new MapDrawer()
+                    {
+                        MapType = Map.Model.MapType.JAPAN_1024,
+                        Areapeers = peers.Areas.Where(e => epspAreas.ContainsKey(e.Key)).Select(e => new Map.Model.Areapeer(e.Key, e.Value)).ToList(),
+                    };
+                    var png = mapDrawer.DrawAsPng();
+                    var bitmapImage = new BitmapImage();
+                    bitmapImage.BeginInit();
+                    bitmapImage.StreamSource = png;
+                    bitmapImage.EndInit();
+                    viewModel.StatusViewModel.BitmapImage = bitmapImage;
+                });
+            };
+            DrillFeedClient.Start(client, configuration.TrainingHost, configuration.TrainingPort);
             ReadHistories();
         }
 
@@ -389,43 +417,24 @@ namespace WpfClient
 
         private static string ConvertScale(int scale) => DrillFeedClient.ConvertScale(scale);
 
-        private static void Window_OnUserquake(object sender, EventArgs e)
+        private static async void Window_OnUserquake(object sender, EventArgs e)
         {
-            MessageBox.Show("訓練専用版では地震感知情報を発信しません。", "Quake Test Drill Peer", MessageBoxButton.OK, MessageBoxImage.Information);
+            // 模擬接続先へだけ送る。実ネットワークへは出さない
+            bool sent = await DrillFeedClient.SendUserquakeAsync(configuration.AreaCode);
+            MessageBox.Show(sent
+                ? "地震感知情報を発信しました。"
+                : "地震感知情報を発信できませんでした。模擬接続先を確認してください。",
+                "Quake Test Drill Peer", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private static void Client_ConnectionsChanged(object sender, EventArgs e)
         {
-            App.Current.Dispatcher.Invoke(() =>
-            {
-                viewModel.StatusViewModel.Connections = "訓練配信のみ";
-            });
+            // 訓練専用版: 接続表示は DrillFeedClient 側で行う
         }
 
         private static void Client_OnAreapeers(object sender, EventArgs e)
         {
-            App.Current.Dispatcher.Invoke(() =>
-            {
-                viewModel.NumberOfPeersLabel = "訓練専用";
-                viewModel.StatusViewModel.NumberOfPeers = $"127.0.0.1:{configuration.TrainingPort}（模擬配信）";
-
-                var epspAreas = Resource.epsp_area.Split('\n').Skip(1).Select(e => e.Split(',')).ToDictionary(e => e[0], e => e[4]);
-
-                viewModel.StatusViewModel.AreapeerText = String.Join("\n", client.AreaPeerDictionary.Where(e => epspAreas.ContainsKey(e.Key)).OrderBy(e => e.Key).Select((area) => $"{epspAreas[area.Key]}: {area.Value}ピア"));
-
-                var mapDrawer = new MapDrawer()
-                {
-                    MapType = Map.Model.MapType.JAPAN_1024,
-                    Areapeers = client.AreaPeerDictionary.Where(e => epspAreas.ContainsKey(e.Key)).Select(e => new Map.Model.Areapeer(e.Key, e.Value)).ToList(),
-                };
-                var png = mapDrawer.DrawAsPng();
-
-                var bitmapImage = new BitmapImage();
-                bitmapImage.BeginInit();
-                bitmapImage.StreamSource = png;
-                bitmapImage.EndInit();
-                viewModel.StatusViewModel.BitmapImage = bitmapImage;
-            });
+            // 訓練専用版: ピア分布は模擬接続先から取得する
         }
 
         private static void Client_StateChanged(object sender, EventArgs e)

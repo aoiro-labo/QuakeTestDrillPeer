@@ -107,7 +107,8 @@ namespace WpfClient
 
         public bool MinimizeAtBoot { get; set; } = false;
         public bool AutoUpdate { get; set; } = false; // 訓練専用版: 自動更新は無効
-        // 模擬接続先のポート（接続先は127.0.0.1固定）
+        // 模擬接続先（ループバック／プライベートアドレスのみ有効）
+        public string TrainingHost { get; set; } = "127.0.0.1";
         public int TrainingPort { get; set; } = 8765;
 
         // 接続

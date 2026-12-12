@@ -159,7 +159,7 @@ namespace WpfClient
             menu = new ContextMenuStrip();
             menu.Items.Add("表示", null, MenuShowItem_Click);
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("訓練専用（発信しません）", null, MenuShakeItem_Click);
+            menu.Items.Add("揺れた！", null, MenuShakeItem_Click);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("終了", null, MenuExitItem_Click);
 

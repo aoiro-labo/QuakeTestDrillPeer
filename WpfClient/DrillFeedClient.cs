@@ -1,4 +1,4 @@
-using Client.App;
+﻿using Client.App;
 using Client.App.Userquake;
 using Client.Peer;
 
@@ -10,6 +10,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -28,20 +30,60 @@ namespace WpfClient
     public static class DrillFeedClient
     {
         public static event EventHandler<bool> ConnectionChanged = (s, e) => { };
+        public static event EventHandler<PeerStatus> PeerStatusChanged = (s, e) => { };
 
-        public static void Start(MediatorContext client, int port)
+        public sealed record PeerStatus(int Total, int Connections, int MaxConnections,
+            IReadOnlyDictionary<string, int> Areas);
+
+        private static string host = "127.0.0.1";
+        private static int port = 8765;
+        private static ClientWebSocket currentSocket;
+        private static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(5) };
+
+        // 模擬接続先はループバック／プライベートアドレスのみ。それ以外は127.0.0.1へ寄せる
+        public static (string Host, int Port) NormalizeEndpoint(string hostValue, int portValue)
         {
-            JsonApi.Client.BaseUrl = $"http://127.0.0.1:{port}/p2pquake/v2";
+            string h = (hostValue ?? "").Trim();
+            bool allowed = h.Equals("localhost", StringComparison.OrdinalIgnoreCase);
+            if (!allowed && IPAddress.TryParse(h, out var ip))
+            {
+                byte[] b = ip.GetAddressBytes();
+                allowed = IPAddress.IsLoopback(ip)
+                    || (b.Length == 4 && (b[0] == 10
+                        || (b[0] == 172 && b[1] >= 16 && b[1] <= 31)
+                        || (b[0] == 192 && b[1] == 168)
+                        || (b[0] == 169 && b[1] == 254)));
+            }
+            if (!allowed) h = "127.0.0.1";
+            int p = portValue is >= 1 and <= 65535 ? portValue : 8765;
+            return (h, p);
+        }
+
+        public static void Configure(string hostValue, int portValue)
+        {
+            var (h, p) = NormalizeEndpoint(hostValue, portValue);
+            if (h == host && p == port) return;
+            host = h;
+            port = p;
+            JsonApi.Client.BaseUrl = $"http://{host}:{port}/p2pquake/v2";
+            try { currentSocket?.Abort(); } catch { }
+        }
+
+        public static void Start(MediatorContext client, string hostValue, int portValue)
+        {
+            Configure(hostValue, portValue);
+            JsonApi.Client.BaseUrl = $"http://{host}:{port}/p2pquake/v2";
             _ = Task.Run(async () =>
             {
-                var uri = new Uri($"ws://127.0.0.1:{port}/p2pquake/v2/ws");
                 while (true)
                 {
                     try
                     {
                         using var ws = new ClientWebSocket();
-                        await ws.ConnectAsync(uri, CancellationToken.None);
+                        currentSocket = ws;
+                        await ws.ConnectAsync(new Uri($"ws://{host}:{port}/p2pquake/v2/ws"), CancellationToken.None);
                         ConnectionChanged(null, true);
+                        _ = PollPeersAsync(ws);
                         var buffer = new byte[1024 * 1024];
                         var sb = new StringBuilder();
                         while (ws.State == WebSocketState.Open)
@@ -63,6 +105,51 @@ namespace WpfClient
                     await Task.Delay(3000);
                 }
             });
+        }
+
+        // ピア数・地域別分布を模擬接続先から取得する
+        private static async Task PollPeersAsync(ClientWebSocket ws)
+        {
+            while (ws.State == WebSocketState.Open)
+            {
+                try
+                {
+                    string json = await http.GetStringAsync($"http://{host}:{port}/p2pquake/v2/peers");
+                    using var doc = JsonDocument.Parse(json);
+                    var root = doc.RootElement;
+                    var areas = new Dictionary<string, int>();
+                    if (root.TryGetProperty("areas", out var areasElement))
+                        foreach (var property in areasElement.EnumerateObject())
+                            areas[property.Name] = property.Value.GetInt32();
+                    PeerStatusChanged(null, new PeerStatus(
+                        root.GetProperty("total").GetInt32(),
+                        root.GetProperty("connections").GetInt32(),
+                        root.GetProperty("maxConnections").GetInt32(),
+                        areas));
+                }
+                catch
+                {
+                    // 取得できない間は表示を維持する
+                }
+                await Task.Delay(10000);
+            }
+        }
+
+        /// <summary>「揺れた！」を模擬接続先へ送る。実ネットワークへは出さない。</summary>
+        public static async Task<bool> SendUserquakeAsync(int areaCode)
+        {
+            try
+            {
+                using var content = new StringContent(
+                    JsonSerializer.Serialize(new { areaCode }), Encoding.UTF8, "application/json");
+                using var response = await http.PostAsync(
+                    $"http://{host}:{port}/p2pquake/v2/userquake", content);
+                return response.IsSuccessStatusCode;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private static void Dispatch(MediatorContext client, string json)

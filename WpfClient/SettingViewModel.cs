@@ -145,6 +145,20 @@ namespace WpfClient
             }
         }
 
+        private string trainingHost = "127.0.0.1";
+        public string TrainingHost
+        {
+            get => trainingHost;
+            set { trainingHost = value; OnPropertyChanged(); }
+        }
+
+        private int trainingPort = 8765;
+        public int TrainingPort
+        {
+            get => trainingPort;
+            set { trainingPort = value; OnPropertyChanged(); }
+        }
+
         public ObservableCollection<string> UserquakeAreas =>
             new ObservableCollection<string>(Resource.epsp_area.Split('\n').Skip(1).Select(e => e.Split(',')[4]));
 
@@ -403,6 +417,8 @@ namespace WpfClient
             useUPnP = configuration.UseUPnP;
             port = configuration.Port;
             disconnectionComplement = configuration.DisconnectionComplement;
+            trainingHost = configuration.TrainingHost;
+            trainingPort = configuration.TrainingPort;
 
             selectArea = ConvertAreaCodeToLabel(configuration.AreaCode);
             sendIfMiddleDoubleClick = configuration.SendIfMiddleDoubleClick;
@@ -445,6 +461,9 @@ namespace WpfClient
             configuration.UseUPnP = useUPnP;
             configuration.Port = port;
             configuration.DisconnectionComplement = disconnectionComplement;
+            configuration.TrainingHost = trainingHost;
+            configuration.TrainingPort = trainingPort;
+            DrillFeedClient.Configure(trainingHost, trainingPort);
 
             configuration.AreaCode = ConvertAreaToAreaCode(selectArea);
             configuration.SendIfMiddleDoubleClick = sendIfMiddleDoubleClick;

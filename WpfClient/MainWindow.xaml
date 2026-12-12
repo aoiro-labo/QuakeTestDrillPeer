@@ -11,7 +11,7 @@
         Closing="Window_Closing"
         Title="Quake Test Drill Peer"
         Height="480" Width="800"
-        MinHeight="180" MinWidth="480">
+        MinHeight="180" MinWidth="640">
     <Window.DataContext>
         <local:RootViewModel/>
     </Window.DataContext>
@@ -42,7 +42,9 @@
                     -->
                     <TextBlock VerticalAlignment="Center" Text="訓練専用" FontWeight="Bold"
                                Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}" />
-                    <TextBlock Text="{Binding PortStatus}" d:Text="接続先: 127.0.0.1:8765" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding PortStatus}" d:Text="ポート: 未開放" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding NumberOfPeersLabel}" d:Text="2,345 ピア" VerticalAlignment="Center" />
+                    <Button Content="揺れた！" Click="ShakeButton_Click" IsEnabled="{Binding CanSendUserquake}" Style="{DynamicResource AccentButtonStyle}" ToolTip="揺れたことを伝えます。" />
                 </ui:SimpleStackPanel>
             </ui:NavigationView.PaneFooter>
         </ui:NavigationView>

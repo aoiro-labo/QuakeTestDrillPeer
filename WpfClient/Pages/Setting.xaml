@@ -67,7 +67,15 @@
             <ScrollViewer Visibility="{Binding ConnectionVisibility}" d:Visibility="Hidden">
                 <ui:SimpleStackPanel x:Name="接続" Spacing="16" Margin="16">
                     <TextBlock Text="接続" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock Text="訓練専用版は実P2Pネットワークへ接続しません。模擬接続先の配信（127.0.0.1）だけを受信します。" TextWrapping="Wrap" />
+                    <TextBlock Text="模擬接続先" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="訓練専用版は実P2Pネットワークへ接続しません。模擬接続先の配信だけを受信します。ホストはループバック／プライベートアドレスのみ有効です。" TextWrapping="Wrap" />
+                    <ui:SimpleStackPanel Orientation="Horizontal" Spacing="16">
+                        <Label Content="ホスト" VerticalAlignment="Center" />
+                        <TextBox Text="{Binding Path=TrainingHost, Mode=TwoWay}" Width="180" />
+                        <Label Content="ポート" VerticalAlignment="Center" />
+                        <TextBox Text="{Binding Path=TrainingPort, Mode=TwoWay}" Width="90" TextAlignment="Right" />
+                    </ui:SimpleStackPanel>
+                    <Separator />
                     <Label Content="ポートを開放する" />
                     <ui:ToggleSwitch IsOn="{Binding Path=PortOpen, Mode=TwoWay}" IsEnabled="False" />
                     <CheckBox Content="UPnP 機能を使用する" IsChecked="{Binding Path=UseUPnP, Mode=TwoWay}" IsEnabled="{Binding PortOpen}" />
