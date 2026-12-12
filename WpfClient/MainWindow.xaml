@@ -48,15 +48,9 @@
         </ui:NavigationView>
         <Grid>
             <Frame NavigationUIVisibility="Hidden" Source="{Binding PageFileName}" Navigated="Frame_Navigated" Navigating="Frame_Navigating" />
-            <!-- 訓練表示（設定で消せない） -->
-            <TextBlock Text="訓練" FontSize="120" FontWeight="Bold" Opacity="0.14"
-                       Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"
-                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                       IsHitTestVisible="False" />
-            <Border Background="#C62828" HorizontalAlignment="Left" VerticalAlignment="Top"
-                    Margin="8" Padding="8,2" CornerRadius="4" IsHitTestVisible="False">
-                <TextBlock Text="訓練専用・実情報ではありません" Foreground="White" FontWeight="Bold" />
-            </Border>
+            <!-- 訓練表示（設定で消せない）。斜めウォーターマークはコード側で
+                 一度だけ描画したタイルブラシを敷くため、再描画コストはかからない -->
+            <Border x:Name="WatermarkOverlay" IsHitTestVisible="False" />
         </Grid>
     </DockPanel>
 </Window>

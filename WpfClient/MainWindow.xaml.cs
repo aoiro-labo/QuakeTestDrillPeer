@@ -1,8 +1,10 @@
 ﻿using ModernWpf.Controls;
 
 using System;
+using System.Globalization;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Forms;
 using System.Windows.Navigation;
 
@@ -22,9 +24,58 @@ namespace WpfClient
         public MainWindow()
         {
             InitializeComponent();
+            WatermarkOverlay.Background = CreateWatermarkBrush();
             InitializeNotifyIcon();
 
             configuration = ConfigurationManager.Configuration;
+        }
+
+        // QTDVと同じ斜めウォーターマーク「実際の情報ではありません」。
+        // 文字を一度だけジオメトリ化してタイルブラシにし、凍結して使い回す。
+        private static DrawingBrush CreateWatermarkBrush()
+        {
+            const double tileWidth = 460;
+            const double tileHeight = 200;
+            var typeface = new Typeface(new FontFamily("Yu Gothic UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+            var text = new FormattedText(
+                "実際の情報ではありません",
+                CultureInfo.GetCultureInfo("ja-JP"),
+                System.Windows.FlowDirection.LeftToRight,
+                typeface,
+                30,
+                Brushes.White,
+                1.0);
+            var geometry = text.BuildGeometry(new Point(0, 0));
+            var group = new DrawingGroup();
+            // 影と本体を同じタイルに描く
+            var shadow = new GeometryDrawing(
+                new SolidColorBrush(Color.FromArgb(26, 0, 0, 0)), null, geometry.Clone());
+            shadow.Geometry.Transform = new TranslateTransform(1.5, 1.5);
+            var body = new GeometryDrawing(
+                new SolidColorBrush(Color.FromArgb(33, 255, 255, 255)), null, geometry);
+            var tile = new DrawingGroup();
+            tile.Children.Add(shadow);
+            tile.Children.Add(body);
+            tile.Transform = new TransformGroup
+            {
+                Children = new TransformCollection
+                {
+                    new RotateTransform(-24),
+                    new TranslateTransform(40, 110),
+                },
+            };
+            group.Children.Add(tile);
+            var brush = new DrawingBrush(group)
+            {
+                TileMode = TileMode.Tile,
+                Viewport = new Rect(0, 0, tileWidth, tileHeight),
+                ViewportUnits = BrushMappingMode.Absolute,
+                Viewbox = new Rect(0, 0, tileWidth, tileHeight),
+                ViewboxUnits = BrushMappingMode.Absolute,
+                Stretch = Stretch.None,
+            };
+            brush.Freeze();
+            return brush;
         }
 
         private void ShowWindow()
