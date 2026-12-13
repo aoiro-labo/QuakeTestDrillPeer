@@ -159,6 +159,20 @@ namespace WpfClient
             set { trainingPort = value; OnPropertyChanged(); }
         }
 
+        private bool ignoreTrainingNotation;
+        public bool IgnoreTrainingNotation
+        {
+            get => ignoreTrainingNotation;
+            set
+            {
+                if (ignoreTrainingNotation == value) { return; }
+                ignoreTrainingNotation = value;
+                OnPropertyChanged();
+                // 表示中の履歴にも反映する。未接続時は次回受信・再取得から反映する
+                if (DrillFeedClient.IsConnected) { Program.RefreshInformation(); }
+            }
+        }
+
         public ObservableCollection<string> UserquakeAreas =>
             new ObservableCollection<string>(Resource.epsp_area.Split('\n').Skip(1).Select(e => e.Split(',')[4]));
 
@@ -419,6 +433,7 @@ namespace WpfClient
             disconnectionComplement = configuration.DisconnectionComplement;
             trainingHost = configuration.TrainingHost;
             trainingPort = configuration.TrainingPort;
+            ignoreTrainingNotation = configuration.IgnoreTrainingNotation;
 
             selectArea = ConvertAreaCodeToLabel(configuration.AreaCode);
             sendIfMiddleDoubleClick = configuration.SendIfMiddleDoubleClick;
@@ -463,6 +478,8 @@ namespace WpfClient
             configuration.DisconnectionComplement = disconnectionComplement;
             configuration.TrainingHost = trainingHost;
             configuration.TrainingPort = trainingPort;
+            configuration.IgnoreTrainingNotation = ignoreTrainingNotation;
+            DrillFeedClient.IgnoreTrainingNotation = ignoreTrainingNotation;
             DrillFeedClient.Configure(trainingHost, trainingPort);
 
             configuration.AreaCode = ConvertAreaToAreaCode(selectArea);

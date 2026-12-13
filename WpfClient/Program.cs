@@ -252,12 +252,14 @@ namespace WpfClient
                     viewModel.StatusViewModel.BitmapImage = bitmapImage;
                 });
             };
+            DrillFeedClient.IgnoreTrainingNotation = configuration.IgnoreTrainingNotation;
             DrillFeedClient.Start(client, configuration.TrainingHost, configuration.TrainingPort);
             ReadHistories();
         }
 
         public static void RefreshInformation()
         {
+            if (viewModel == null) { return; }
             App.Current?.Dispatcher?.Invoke(() =>
             {
                 viewModel.InformationViewModel.Histories.Clear();

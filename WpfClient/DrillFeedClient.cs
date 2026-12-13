@@ -15,6 +15,7 @@ using System.Net.Http;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -39,6 +40,30 @@ namespace WpfClient
         private static int port = 8765;
         private static ClientWebSocket currentSocket;
         private static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(5) };
+
+        // 「電文内の訓練表記を無視する」設定。既定は無効で、電文の表記をそのまま表示する。
+        // 有効でも「実際の情報ではありません」のウォーターマークは消えない
+        // （MainWindow 側で設定によらず常時描画する）
+        public static bool IgnoreTrainingNotation { get; set; } = false;
+        public static bool IsConnected { get; private set; }
+
+        private static string StripTrainingNotation(string text)
+            => IgnoreTrainingNotation ? NormalizeTrainingNotation(text) : text;
+
+        /// <summary>【訓練】等の訓練・試験表記だけを外し、実際と同じ文面にする。</summary>
+        public static string NormalizeTrainingNotation(string text)
+        {
+            if (string.IsNullOrEmpty(text)) { return text; }
+            string result = text;
+            result = Regex.Replace(result, @"[\*＊]{2,}\s*これは(?:訓練|試験|テスト)です\s*[\*＊]{2,}", "");
+            result = Regex.Replace(result, @"これは(?:訓練|試験|テスト)です[。．.]?", "");
+            result = Regex.Replace(result, @"[【〔［\[(（]\s*(?:訓練|試験|テスト)(?:です|用|中|情報)?\s*[】〕］\])）]", "");
+            result = Regex.Replace(result, @"^(?:訓練|試験|テスト)\s*[:：・]\s*", "", RegexOptions.Multiline);
+            result = Regex.Replace(result, @"(?:訓練|試験)用(?=[\u4e00-\u9fff])", "");
+            result = Regex.Replace(result, @"[ \t　]+\n", "\n");
+            result = Regex.Replace(result, @"\n{3,}", "\n\n");
+            return result.Trim();
+        }
 
         // 模擬接続先はループバック／プライベートアドレスのみ。それ以外は127.0.0.1へ寄せる
         public static (string Host, int Port) NormalizeEndpoint(string hostValue, int portValue)
@@ -82,6 +107,7 @@ namespace WpfClient
                         using var ws = new ClientWebSocket();
                         currentSocket = ws;
                         await ws.ConnectAsync(new Uri($"ws://{host}:{port}/p2pquake/v2/ws"), CancellationToken.None);
+                        IsConnected = true;
                         ConnectionChanged(null, true);
                         _ = PollPeersAsync(ws);
                         var buffer = new byte[1024 * 1024];
@@ -101,6 +127,7 @@ namespace WpfClient
                     {
                         // 模擬接続先が未起動・再起動中など。再接続を続ける
                     }
+                    IsConnected = false;
                     ConnectionChanged(null, false);
                     await Task.Delay(3000);
                 }
@@ -191,6 +218,8 @@ namespace WpfClient
         {
             if (item is JMAQuake quake)
             {
+                string freeComment = StripTrainingNotation(quake.Comments?.FreeFormComment);
+                string destination = StripTrainingNotation(quake.Earthquake.Hypocenter.Name);
                 var eventArgs = new EPSPQuakeEventArgs()
                 {
                     InformationType = quake.Issue.Type switch
@@ -212,17 +241,19 @@ namespace WpfClient
                         _ => DomesticTsunamiType.Unknown,
                     },
                     Depth = quake.Earthquake.Hypocenter.Depth == 0 ? "ごく浅い" : quake.Earthquake.Hypocenter.Depth == -1 ? "不明" : $"{quake.Earthquake.Hypocenter.Depth}km",
-                    Destination = quake.Earthquake.Hypocenter.Name,
+                    Destination = IgnoreTrainingNotation && string.IsNullOrWhiteSpace(destination) ? "不明" : destination,
                     Magnitude = $"{quake.Earthquake.Hypocenter.Magnitude.ToString(NumberFormatInfo.InvariantInfo)}",
                     OccuredTime = DateTime.Parse(quake.Earthquake.Time).ToString("d日HH時mm分"),
                     Scale = ConvertScale(quake.Earthquake.MaxScale),
                     Latitude = quake.Earthquake.Hypocenter.Latitude <= -200 ? "" : $"{(quake.Earthquake.Hypocenter.Latitude > 0 ? 'N' : 'S')}{Math.Abs(quake.Earthquake.Hypocenter.Latitude).ToString(NumberFormatInfo.InvariantInfo)}",
                     Longitude = quake.Earthquake.Hypocenter.Longitude <= -200 ? "" : $"{(quake.Earthquake.Hypocenter.Longitude > 0 ? 'E' : 'W')}{Math.Abs(quake.Earthquake.Hypocenter.Longitude).ToString(NumberFormatInfo.InvariantInfo)}",
-                    PointList = quake.Points.Select(e =>
-                        new QuakeObservationPoint() { Prefecture = e.Pref, Name = e.Addr, Scale = ConvertScale(e.Scale) }
+                    PointList = quake.Points
+                        .Where(e => !(IgnoreTrainingNotation && e.Addr == "テスト震度観測点"))
+                        .Select(e =>
+                        new QuakeObservationPoint() { Prefecture = StripTrainingNotation(e.Pref), Name = StripTrainingNotation(e.Addr), Scale = ConvertScale(e.Scale) }
                     ).ToList(),
-                    FreeCommentList = (quake.Comments?.FreeFormComment != null && quake.Comments.FreeFormComment != "") ?
-                       new List<string>() { quake.Comments.FreeFormComment } : new List<string>()
+                    FreeCommentList = string.IsNullOrWhiteSpace(freeComment) ?
+                       new List<string>() : new List<string>() { freeComment }
                 };
                 if (eventArgs.InformationType == QuakeInformationType.ScalePrompt)
                 {
@@ -243,7 +274,9 @@ namespace WpfClient
                 {
                     IsCancelled = tsunami.Cancelled,
                     ReceivedAt = DateTime.Parse(tsunami.Time),
-                    RegionList = tsunami.Areas.Select(e => new TsunamiForecastRegion()
+                    RegionList = tsunami.Areas
+                        .Where(e => !(IgnoreTrainingNotation && e.Name == "テスト予報区"))
+                        .Select(e => new TsunamiForecastRegion()
                     {
                         IsImmediately = e.Immediate,
                         Category = e.Grade switch
@@ -253,7 +286,7 @@ namespace WpfClient
                             "Watch" => TsunamiCategory.Advisory,
                             _ => TsunamiCategory.Unknown,
                         },
-                        Region = e.Name
+                        Region = StripTrainingNotation(e.Name)
                     }).ToList(),
                 };
             }
@@ -262,7 +295,8 @@ namespace WpfClient
             {
                 var eventArgs = new EPSPEEWTestEventArgs()
                 {
-                    IsTest = !(eewDetection.Type == "Full"),
+                    // 訓練表記を無視する場合は、試験検出も通常の発表検出として扱う
+                    IsTest = !IgnoreTrainingNotation && !(eewDetection.Type == "Full"),
                     ReceivedAt = DateTime.Parse(eewDetection.Time),
                 };
                 if (eventArgs.IsTest) { return null; }
@@ -279,8 +313,8 @@ namespace WpfClient
                     IsCancelled = eew.Cancelled,
                     IsFollowUp = serial > 1,
                     ReceivedAt = DateTime.Parse(eew.Time),
-                    Hypocenter = EEWConverter.GetHypocenterCode(eew.Earthquake?.Hypocenter?.ReduceName),
-                    Areas = (eew.Areas ?? Array.Empty<EEWArea>()).Select(e => e.Pref).Distinct().Select(e => EEWConverter.GetAreaCode(e.Replace("奄美(群島)", "奄美").Replace("奄美群島", "奄美").Replace("奄美", "奄美群島"))).ToArray(),
+                    Hypocenter = EEWConverter.GetHypocenterCode(StripTrainingNotation(eew.Earthquake?.Hypocenter?.ReduceName)),
+                    Areas = (eew.Areas ?? Array.Empty<EEWArea>()).Select(e => StripTrainingNotation(e.Pref)).Distinct().Select(e => EEWConverter.GetAreaCode(e.Replace("奄美(群島)", "奄美").Replace("奄美群島", "奄美").Replace("奄美", "奄美群島"))).ToArray(),
                 };
             }
 

@@ -53,7 +53,7 @@ namespace WpfClient.EPSPDataView
         public Func<DateTime> ProtocolTime { get; init; }
         public IFrameModel FrameModel { get; init; }
 
-        public Visibility TestLabelVisibility => (EventArgs?.AreaConfidences.Any((area) => area.Key == "-1") ?? false) ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility TestLabelVisibility => (!DrillFeedClient.IgnoreTrainingNotation && (EventArgs?.AreaConfidences.Any((area) => area.Key == "-1") ?? false)) ? Visibility.Visible : Visibility.Collapsed;
 
         public string Source => ThemeManager.Current.ActualApplicationTheme switch
         {

@@ -96,6 +96,7 @@ namespace WpfClient.Notifications
 
             if (e.InformationType == QuakeInformationType.ScalePrompt)
             {
+                if (e.PointList == null || e.PointList.Count == 0) { return; }
                 var maxScaleGroup = e.PointList.OrderBy(e => e.ScaleInt).Reverse().GroupBy(e => e.Scale).First();
                 builder.AddText($"震度{maxScaleGroup.Key}: {string.Join('、', maxScaleGroup.Select(e => e.Name))}");
             }
@@ -144,6 +145,7 @@ namespace WpfClient.Notifications
                 return;
             }
 
+            if (e.RegionList == null || e.RegionList.Count == 0) { return; }
             var maxCategoryGroup = e.RegionList.OrderByDescending(e => e.Category).GroupBy(e => e.Category).First();
             App.Current.Dispatcher.Invoke(() =>
             {

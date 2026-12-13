@@ -75,6 +75,9 @@
                         <Label Content="ポート" VerticalAlignment="Center" />
                         <TextBox Text="{Binding Path=TrainingPort, Mode=TwoWay}" Width="90" TextAlignment="Right" />
                     </ui:SimpleStackPanel>
+                    <Label Content="電文内の訓練表記を無視する" />
+                    <ui:ToggleSwitch IsOn="{Binding Path=IgnoreTrainingNotation, Mode=TwoWay}" />
+                    <TextBlock Text="【訓練】などの表記を外し、実際と同じ表示にします。「実際の情報ではありません」のウォーターマークは消えません。" TextWrapping="Wrap" />
                     <Separator />
                     <Label Content="ポートを開放する" />
                     <ui:ToggleSwitch IsOn="{Binding Path=PortOpen, Mode=TwoWay}" IsEnabled="False" />

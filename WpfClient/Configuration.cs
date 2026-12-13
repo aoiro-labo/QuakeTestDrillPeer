@@ -110,6 +110,9 @@ namespace WpfClient
         // 模擬接続先（ループバック／プライベートアドレスのみ有効）
         public string TrainingHost { get; set; } = "127.0.0.1";
         public int TrainingPort { get; set; } = 8765;
+        // 電文内の訓練表記（【訓練】等）を無視して実際と同じ表示にする。既定は無効。
+        // ウォーターマーク「実際の情報ではありません」はこの設定でも消えない
+        public bool IgnoreTrainingNotation { get; set; } = false;
 
         // 接続
         private bool portOpen = false; // 訓練専用版: ポート開放はしない

@@ -23,7 +23,7 @@ namespace WpfClient.EPSPDataView
 
         public string Time => EventArgs.ReceivedAt.ToString("dd日HH時mm分");
         public string DetailTime => EventArgs?.ReceivedAt.ToString("dd日HH時mm分ss秒fff");
-        public Visibility TestLabelVisibility => (EventArgs?.Areas.Contains(-1) ?? false) ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility TestLabelVisibility => (!DrillFeedClient.IgnoreTrainingNotation && (EventArgs?.Areas.Contains(-1) ?? false)) ? Visibility.Visible : Visibility.Collapsed;
 
         private byte[] pngImage = Resource.loading;
         private byte[] PngImage
@@ -80,7 +80,8 @@ namespace WpfClient.EPSPDataView
                 }
 
                 var areaNames =
-                    EventArgs.Areas.Select(area =>
+                    EventArgs.Areas.Where(area => !(DrillFeedClient.IgnoreTrainingNotation && area == -1))
+                    .Select(area =>
                     {
                         return EEWConverter.GetArea(area) ?? "（不明）";
                     });
