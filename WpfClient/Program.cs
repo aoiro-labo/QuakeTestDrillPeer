@@ -360,8 +360,13 @@ namespace WpfClient
                         $"表示をリセットしています（{endpoint} から履歴を再取得中）。";
                 });
 
-                var items = await JsonApi.Client.Get(HistoryLimit, 0,
-                    Code.Earthquake, Code.Tsunami, Code.EEW, Code.UserquakeEvaluation);
+                // 上流（P2PQuake）どおり初回取得は100件×5ページ（offset 0..400）。
+                // 種別フィルタ・未知種別の除外・感知情報の上書きマージで減る分を
+                // 見込んで多めに取り、保持上限HistoryLimit（100件）へ積む。
+                var getTasks = Enumerable.Range(0, 5).Select(i => JsonApi.Client.Get(100, i * 100,
+                    Code.Earthquake, Code.Tsunami, Code.EEW, Code.UserquakeEvaluation));
+                var results = await Task.WhenAll(getTasks);
+                var items = results.SelectMany(e => e);
                 var converted = items.Reverse().Select(item => DrillFeedClient.Convert(item))
                     .Where(e => e != null).ToList();
                 App.Current.Dispatcher.Invoke(() =>
