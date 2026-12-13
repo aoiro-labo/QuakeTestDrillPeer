@@ -328,6 +328,8 @@ namespace WpfClient
         {
             string endpoint = DrillFeedClient.Endpoint;
             bool success = false;
+            // 履歴ロード中は音声を鳴らさない（初期ロード・表示リセット共通）
+            if (player != null) { player.SoundEnabled = false; }
             int historyCount = 0;
             try
             {
@@ -435,6 +437,8 @@ namespace WpfClient
                 {
                     isResettingDisplay = false;
                 }
+                // 履歴ロード完了後の新規受信分から音声を有効化する
+                if (player != null) { player.SoundEnabled = true; }
                 App.Current?.Dispatcher?.Invoke(() =>
                 {
                     var information = viewModel.InformationViewModel;

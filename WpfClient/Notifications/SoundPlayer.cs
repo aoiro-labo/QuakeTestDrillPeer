@@ -28,6 +28,13 @@ namespace WpfClient.Notifications
     {
         private Configuration configuration;
         private string lastEarthquakeOccuredTime = "";
+
+        // 履歴の初期ロード中は音声・効果音を再生しない。
+        // 上流仕様では履歴取得（JsonApi）自体は音声イベントを発火せず、
+        // ライブ受信（MediatorContext注入）だけが鳴る。訓練環境では
+        // 起動直後のロード中にライブ電文が重なって届くため、ロード完了
+        // まではここで遮断し、完了後の新規受信分だけを鳴らす。
+        public volatile bool SoundEnabled = false;
         private SoundType lastSoundType = SoundType.P2PQ_Sndt;
 
         public Player(Configuration configuration, MediatorContext mediatorContext)
@@ -40,8 +47,9 @@ namespace WpfClient.Notifications
             mediatorContext.OnNewUserquakeEvaluation += (s, e) => { Task.Run(() => MediatorContext_OnNewUserquakeEvaluation(s, e)); };
         }
 
-        private static void PlaySoundAsync(SoundType soundType)
+        private void PlaySoundAsync(SoundType soundType)
         {
+            if (!SoundEnabled) { return; }
             Task.Run(() => PlaySound(soundType));
         }
 
@@ -155,7 +163,7 @@ namespace WpfClient.Notifications
                 PlaySoundAsync(SoundType.EEW_Beta);
             }
 
-            if (eewTestNotification.VoiceGuidance)
+            if (eewTestNotification.VoiceGuidance && SoundEnabled)
             {
                 SoundPlayerEEW.PlayEEWAsync(e);
             }
