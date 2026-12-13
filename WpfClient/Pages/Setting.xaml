@@ -79,6 +79,11 @@
                     <ui:ToggleSwitch IsOn="{Binding Path=IgnoreTrainingNotation, Mode=TwoWay}" />
                     <TextBlock Text="【訓練】などの表記を外し、実際と同じ表示にします。「実際の情報ではありません」のウォーターマークは消えません。" TextWrapping="Wrap" />
                     <Separator />
+                    <TextBlock Text="表示のリセット" Style="{StaticResource BodyTextBlockStyle}" FontWeight="Bold" />
+                    <TextBlock Text="履歴・緊急地震速報・地震感知情報などの表示状態を初期化し、模擬接続先から履歴を再取得して表示し直します。設定と接続は変わりません。「実際の情報ではありません」のウォーターマークは消えません。" TextWrapping="Wrap" />
+                    <Button Content="表示を強制リセット" Click="ResetDisplayButton_Click" IsEnabled="{Binding CanResetDisplay}" HorizontalAlignment="Left" />
+                    <TextBlock Text="{Binding DisplayResetStatus}" TextWrapping="Wrap" />
+                    <Separator />
                     <Label Content="ポートを開放する" />
                     <ui:ToggleSwitch IsOn="{Binding Path=PortOpen, Mode=TwoWay}" IsEnabled="False" />
                     <CheckBox Content="UPnP 機能を使用する" IsChecked="{Binding Path=UseUPnP, Mode=TwoWay}" IsEnabled="{Binding PortOpen}" />

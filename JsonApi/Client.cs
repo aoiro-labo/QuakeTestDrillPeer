@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace JsonApi
@@ -38,7 +39,10 @@ namespace JsonApi
                 Version = HttpVersion.Version20,
                 VersionPolicy = HttpVersionPolicy.RequestVersionOrLower,
             };
-            var response = await client.SendAsync(request);
+            // 応答しない模擬接続先で履歴取得（表示リセット含む）が
+            // 長時間止まらないよう、10秒で打ち切る
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var response = await client.SendAsync(request, timeout.Token);
             response.EnsureSuccessStatusCode();
             string body = await response.Content.ReadAsStringAsync();
 

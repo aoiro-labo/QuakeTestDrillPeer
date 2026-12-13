@@ -44,9 +44,24 @@ namespace WpfClient.Pages
             if (e.NavigationMode != NavigationMode.New) { e.Cancel = true; }
         }
 
-        //private void RefreshButton_Click(object sender, RoutedEventArgs e)
-        //{
-        //    Program.RefreshInformation();
-        //}
+        private async void RefreshButton_Click(object sender, RoutedEventArgs e)
+        {
+            var button = (Button)sender;
+            button.IsEnabled = false;
+            try
+            {
+                var result = await Program.ResetDisplayAsync();
+                if (!result.Success)
+                {
+                    MessageBox.Show(
+                        $"履歴を再取得できませんでした。模擬接続先（{result.Endpoint}）を確認してください。表示は初期化されています。",
+                        "Quake Test Drill Peer", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            finally
+            {
+                button.IsEnabled = true;
+            }
+        }
     }
 }

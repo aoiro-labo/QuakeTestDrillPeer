@@ -47,6 +47,9 @@ namespace WpfClient
         public static bool IgnoreTrainingNotation { get; set; } = false;
         public static bool IsConnected { get; private set; }
 
+        /// <summary>現在の模擬接続先（表示用）。</summary>
+        public static string Endpoint => $"{host}:{port}";
+
         private static string StripTrainingNotation(string text)
             => IgnoreTrainingNotation ? NormalizeTrainingNotation(text) : text;
 
@@ -139,26 +142,34 @@ namespace WpfClient
         {
             while (ws.State == WebSocketState.Open)
             {
-                try
-                {
-                    string json = await http.GetStringAsync($"http://{host}:{port}/p2pquake/v2/peers");
-                    using var doc = JsonDocument.Parse(json);
-                    var root = doc.RootElement;
-                    var areas = new Dictionary<string, int>();
-                    if (root.TryGetProperty("areas", out var areasElement))
-                        foreach (var property in areasElement.EnumerateObject())
-                            areas[property.Name] = property.Value.GetInt32();
-                    PeerStatusChanged(null, new PeerStatus(
-                        root.GetProperty("total").GetInt32(),
-                        root.GetProperty("connections").GetInt32(),
-                        root.GetProperty("maxConnections").GetInt32(),
-                        areas));
-                }
-                catch
-                {
-                    // 取得できない間は表示を維持する
-                }
+                await RefreshPeerStatusAsync();
                 await Task.Delay(10000);
+            }
+        }
+
+        /// <summary>ピア状態を今すぐ取り直して表示へ反映する（表示リセット用）。</summary>
+        public static async Task<bool> RefreshPeerStatusAsync()
+        {
+            try
+            {
+                string json = await http.GetStringAsync($"http://{host}:{port}/p2pquake/v2/peers");
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                var areas = new Dictionary<string, int>();
+                if (root.TryGetProperty("areas", out var areasElement))
+                    foreach (var property in areasElement.EnumerateObject())
+                        areas[property.Name] = property.Value.GetInt32();
+                PeerStatusChanged(null, new PeerStatus(
+                    root.GetProperty("total").GetInt32(),
+                    root.GetProperty("connections").GetInt32(),
+                    root.GetProperty("maxConnections").GetInt32(),
+                    areas));
+                return true;
+            }
+            catch
+            {
+                // 取得できない間は表示を維持する
+                return false;
             }
         }
 

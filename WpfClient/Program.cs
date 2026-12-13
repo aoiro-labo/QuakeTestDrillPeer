@@ -48,6 +48,17 @@ namespace WpfClient
 
         private const int HistoryLimit = 100;
         private static bool hasConnectedOnce;
+        private static bool lastHistoryFetchSucceeded;
+
+        // 表示リセット中は配信で届いた情報をいったん預かり、履歴の
+        // 再取得が終わってから重複を除いて表示へ戻す。リセットの
+        // 途中で届いた緊急地震速報・地震感知情報を消さないため。
+        private static readonly object displayResetLock = new();
+        private static bool isResettingDisplay;
+        private static Task<DisplayResetResult> currentDisplayResetTask;
+        private static readonly List<EventArgs> pendingLiveEvents = new();
+
+        public sealed record DisplayResetResult(bool Success, int HistoryCount, string Endpoint);
         private static Dictionary<string, string> epspAreas;
         private static string lastPeerAreasKey;
 
@@ -213,30 +224,12 @@ namespace WpfClient
             // 模擬接続先の配信（127.0.0.1）だけを受信する
             DrillFeedClient.ConnectionChanged += (sender2, connected) =>
             {
-                App.Current.Dispatcher.Invoke(() =>
-                {
-                    viewModel.Status = connected ? "接続済み" : "未接続";
-                    viewModel.StatusIconGlyph = connected ? "\xEC27" : "\xF384";
-                    viewModel.PortStatus = "ポート: 未開放";
-                    viewModel.CanSendUserquake = connected;
-                    viewModel.StatusViewModel.PortStatus = "未開放";
-                    viewModel.StatusViewModel.KeyStatus = "有効";
-                    viewModel.StatusViewModel.StatusTitle = connected
-                        ? "正常に接続されています。"
-                        : "ピアと接続されていません。";
-                    viewModel.StatusViewModel.StatusDescription = connected
-                        ? "模擬P2Pネットワークに接続しており、最新の情報をリアルタイムに受信できる状態です。表示される情報はすべて訓練用です。"
-                        : "ピアと接続されていないため、最新の情報が受信できません。自動的にリトライします。";
-                    if (!connected)
-                    {
-                        viewModel.NumberOfPeersLabel = "- ピア";
-                        viewModel.StatusViewModel.NumberOfPeers = "- ピア";
-                        viewModel.StatusViewModel.Connections = "- / 4 ピア";
-                    }
-                });
+                App.Current.Dispatcher.Invoke(() => ApplyConnectionStatus(connected));
                 // 起動直後の初回接続では BootDrillPeer 側の履歴読み込みと
-                // 重なるため、再接続のときだけ読み直す
-                if (connected && hasConnectedOnce) { RefreshInformation(); }
+                // 重なるため、再接続のときだけ読み直す。起動時の読み込みが
+                // 失敗していた場合（模擬接続先が後から起動した場合）は
+                // 初回接続でも読み直す
+                if (connected && (hasConnectedOnce || !lastHistoryFetchSucceeded)) { RefreshInformation(); }
                 if (connected) { hasConnectedOnce = true; }
             };
             DrillFeedClient.PeerStatusChanged += (sender2, peers) =>
@@ -276,18 +269,231 @@ namespace WpfClient
             };
             DrillFeedClient.IgnoreTrainingNotation = configuration.IgnoreTrainingNotation;
             DrillFeedClient.Start(client, configuration.TrainingHost, configuration.TrainingPort);
-            ReadHistories();
+            _ = ResetDisplayAsync(resetPeerStatus: false);
+        }
+
+        // 接続状態の表示を実状態へ合わせ直す（UIスレッドで呼ぶ）
+        private static void ApplyConnectionStatus(bool connected)
+        {
+            viewModel.Status = connected ? "接続済み" : "未接続";
+            viewModel.StatusIconGlyph = connected ? "\xEC27" : "\xF384";
+            viewModel.PortStatus = "ポート: 未開放";
+            viewModel.CanSendUserquake = connected;
+            viewModel.StatusViewModel.PortStatus = "未開放";
+            viewModel.StatusViewModel.KeyStatus = "有効";
+            viewModel.StatusViewModel.StatusTitle = connected
+                ? "正常に接続されています。"
+                : "ピアと接続されていません。";
+            viewModel.StatusViewModel.StatusDescription = connected
+                ? "模擬P2Pネットワークに接続しており、最新の情報をリアルタイムに受信できる状態です。表示される情報はすべて訓練用です。"
+                : "ピアと接続されていないため、最新の情報が受信できません。自動的にリトライします。";
+            if (!connected)
+            {
+                viewModel.NumberOfPeersLabel = "- ピア";
+                viewModel.StatusViewModel.NumberOfPeers = "- ピア";
+                viewModel.StatusViewModel.Connections = "- / 4 ピア";
+            }
         }
 
         public static void RefreshInformation()
         {
-            if (viewModel == null) { return; }
-            App.Current?.Dispatcher?.Invoke(() =>
-            {
-                viewModel.InformationViewModel.Histories.Clear();
-            });
-            ReadHistories();
+            _ = ResetDisplayAsync(resetPeerStatus: false);
         }
+
+        /// <summary>
+        /// 表示の強制リセット。履歴・緊急地震速報・地震感知情報などの
+        /// 表示状態を初期化し、模擬接続先から履歴を再取得して表示し直す。
+        /// 設定と接続先は変えず、ウォーターマークにも触れない。
+        /// 実行中に再度呼ばれた場合は同じリセットへ合流する。
+        /// </summary>
+        public static Task<DisplayResetResult> ResetDisplayAsync(bool resetPeerStatus = true)
+        {
+            if (viewModel == null)
+            {
+                return Task.FromResult(new DisplayResetResult(false, 0, DrillFeedClient.Endpoint));
+            }
+            lock (displayResetLock)
+            {
+                if (currentDisplayResetTask is { IsCompleted: false })
+                {
+                    return currentDisplayResetTask;
+                }
+                isResettingDisplay = true;
+                currentDisplayResetTask = Task.Run(() => ResetDisplayCoreAsync(resetPeerStatus));
+                return currentDisplayResetTask;
+            }
+        }
+
+        private static async Task<DisplayResetResult> ResetDisplayCoreAsync(bool resetPeerStatus)
+        {
+            string endpoint = DrillFeedClient.Endpoint;
+            bool success = false;
+            int historyCount = 0;
+            try
+            {
+                // 設定画面で変えた接続先・訓練表記の扱いを、再取得にも反映する
+                DrillFeedClient.IgnoreTrainingNotation = configuration.IgnoreTrainingNotation;
+                DrillFeedClient.Configure(configuration.TrainingHost, configuration.TrainingPort);
+                endpoint = DrillFeedClient.Endpoint;
+
+                App.Current.Dispatcher.Invoke(() =>
+                {
+                    var information = viewModel.InformationViewModel;
+                    information.IsLoading = true;
+                    information.Histories.Clear();
+                    information.SelectItem = null;
+                    information.SelectedIndex = -1;
+                    viewModel.ShowUpdateLink = Visibility.Hidden;
+                    ApplyConnectionStatus(DrillFeedClient.IsConnected);
+                    if (resetPeerStatus)
+                    {
+                        // ピア数・分布も初期化し、次回ポーリングを待たずに取り直す
+                        viewModel.NumberOfPeersLabel = "- ピア";
+                        viewModel.StatusViewModel.NumberOfPeers = "- ピア";
+                        viewModel.StatusViewModel.Connections = "- / 4 ピア";
+                        viewModel.StatusViewModel.AreapeerText = null;
+                        viewModel.StatusViewModel.BitmapImage = null;
+                        lastPeerAreasKey = null;
+                    }
+                    viewModel.SettingViewModel.IsResettingDisplay = true;
+                    viewModel.SettingViewModel.DisplayResetStatus =
+                        $"表示をリセットしています（{endpoint} から履歴を再取得中）。";
+                });
+
+                var items = await JsonApi.Client.Get(HistoryLimit, 0,
+                    Code.Earthquake, Code.Tsunami, Code.EEW, Code.UserquakeEvaluation);
+                var converted = items.Reverse().Select(item => DrillFeedClient.Convert(item))
+                    .Where(e => e != null).ToList();
+                App.Current.Dispatcher.Invoke(() =>
+                {
+                    foreach (var eventArgs in converted)
+                    {
+                        if (eventArgs is UserquakeEvaluateEventArgs evaluation)
+                        {
+                            AddUserquakeHistory(evaluation, fromLive: false);
+                        }
+                        else
+                        {
+                            AddHistory(eventArgs, fromLive: false);
+                        }
+                    }
+                });
+                success = true;
+            }
+            catch (Exception)
+            {
+                // 模擬接続先が未起動・応答なし等。表示は初期化したままにする
+                success = false;
+            }
+            lastHistoryFetchSucceeded = success;
+
+            try
+            {
+                // リセット中に届いた配信分を、履歴と重ならない分だけ戻す。
+                // 戻している間に届いた分も取りこぼさないよう、空になるまで繰り返す
+                while (true)
+                {
+                    List<EventArgs> pending;
+                    lock (displayResetLock)
+                    {
+                        if (pendingLiveEvents.Count == 0)
+                        {
+                            isResettingDisplay = false;
+                            break;
+                        }
+                        pending = pendingLiveEvents.ToList();
+                        pendingLiveEvents.Clear();
+                    }
+                    App.Current.Dispatcher.Invoke(() =>
+                    {
+                        var knownKeys = new HashSet<string>(
+                            viewModel.InformationViewModel.Histories
+                                .Select(HistoryKeyOfView).Where(key => key != null));
+                        foreach (var eventArgs in pending)
+                        {
+                            if (eventArgs is UserquakeEvaluateEventArgs evaluation)
+                            {
+                                // 開始日時が同じものは上書き更新になるため、そのまま渡す
+                                AddUserquakeHistory(evaluation, fromLive: false);
+                            }
+                            else if (HistoryKey(eventArgs) is string key && knownKeys.Add(key))
+                            {
+                                AddHistory(eventArgs, fromLive: false);
+                            }
+                        }
+                    });
+                }
+            }
+            finally
+            {
+                lock (displayResetLock)
+                {
+                    isResettingDisplay = false;
+                }
+                App.Current?.Dispatcher?.Invoke(() =>
+                {
+                    var information = viewModel.InformationViewModel;
+                    historyCount = information.Histories.Count;
+                    if (historyCount > 0)
+                    {
+                        information.SelectedIndex = 0;
+                        information.SelectItem = information.Histories[0];
+                    }
+                    else
+                    {
+                        information.SelectedIndex = -1;
+                        information.SelectItem = null;
+                    }
+                    information.IsLoading = false;
+                    viewModel.SettingViewModel.IsResettingDisplay = false;
+                    viewModel.SettingViewModel.DisplayResetStatus = success
+                        ? $"表示をリセットしました（履歴 {historyCount} 件、{endpoint}、{DateTime.Now:HH:mm:ss}）。"
+                        : $"履歴を再取得できませんでした（{endpoint}）。表示は初期化されています。模擬接続先を確認してください。";
+                });
+            }
+
+            if (resetPeerStatus && DrillFeedClient.IsConnected)
+            {
+                _ = DrillFeedClient.RefreshPeerStatusAsync();
+            }
+            return new DisplayResetResult(success, historyCount, endpoint);
+        }
+
+        private static bool TryBufferLiveEvent(EventArgs eventArgs)
+        {
+            lock (displayResetLock)
+            {
+                if (!isResettingDisplay) { return false; }
+                pendingLiveEvents.Add(eventArgs);
+                return true;
+            }
+        }
+
+        // 履歴と配信分の重複判定に使うキー。表示に使う値だけで組み立てる
+        private static string HistoryKey(EventArgs eventArgs) => eventArgs switch
+        {
+            EPSPQuakeEventArgs quake =>
+                $"551|{quake.OccuredTime}|{quake.InformationType}|{quake.Destination}|{quake.Scale}|{quake.Magnitude}|{quake.Depth}|{quake.Latitude}|{quake.Longitude}",
+            EPSPTsunamiEventArgs tsunami =>
+                $"552|{tsunami.ReceivedAt:O}|{tsunami.IsCancelled}|{string.Join(",", (tsunami.RegionList ?? new List<TsunamiForecastRegion>()).Select(region => $"{region.Region}:{region.Category}:{region.IsImmediately}"))}",
+            EPSPEEWEventArgs eew =>
+                $"556|{eew.ReceivedAt:O}|{eew.IsCancelled}|{eew.IsFollowUp}|{eew.Hypocenter}|{string.Join(",", eew.Areas ?? Array.Empty<int>())}",
+            EPSPEEWTestEventArgs eewTest =>
+                $"554|{eewTest.ReceivedAt:O}|{eewTest.IsTest}",
+            UserquakeEvaluateEventArgs evaluation =>
+                $"9611|{evaluation.StartedAt:O}",
+            _ => null,
+        };
+
+        private static string HistoryKeyOfView(object view) => view switch
+        {
+            EPSPQuakeView quake => HistoryKey(quake.EventArgs),
+            EPSPTsunamiView tsunami => HistoryKey(tsunami.EventArgs),
+            EPSPEEWView eew => HistoryKey(eew.EventArgs),
+            EPSPEEWTestView eewTest => HistoryKey(eewTest.EventArgs),
+            EPSPUserquakeView evaluation => HistoryKey(evaluation.EventArgs),
+            _ => null,
+        };
 
         private static void ReflectEPSPConfiguration()
         {
@@ -371,8 +577,9 @@ namespace WpfClient
             AddUserquakeHistory(e);
         }
         
-        private static void AddHistory(EventArgs e)
+        private static void AddHistory(EventArgs e, bool fromLive = true)
         {
+            if (fromLive && TryBufferLiveEvent(e)) { return; }
             var obj = Factory.WrapEventArgs(e, client.CalcNowProtocolTime, viewModel.InformationViewModel);
             App.Current.Dispatcher.Invoke(() =>
             {
@@ -384,8 +591,9 @@ namespace WpfClient
             });
         }
 
-        private static void AddUserquakeHistory(UserquakeEvaluateEventArgs eventArgs)
+        private static void AddUserquakeHistory(UserquakeEvaluateEventArgs eventArgs, bool fromLive = true)
         {
+            if (fromLive && TryBufferLiveEvent(eventArgs)) { return; }
             App.Current.Dispatcher.Invoke(() =>
             {
                 // 開始日時が同じものが存在する場合は上書き更新する
@@ -405,41 +613,6 @@ namespace WpfClient
                 {
                     view.EventArgs = eventArgs;
                 }
-            });
-        }
-
-        private async static void ReadHistories()
-        {
-            try
-            {
-                await ReadAndAddHistories();
-            } catch (Exception)
-            {
-                // 模擬接続先が未起動時は履歴なしで続行する
-            } finally
-            {
-                viewModel.InformationViewModel.IsLoading = false;
-            }
-        }
-
-        private async static Task ReadAndAddHistories() {
-            var items = await JsonApi.Client.Get(100, 0, Code.Earthquake, Code.Tsunami, Code.EEW, Code.UserquakeEvaluation);
-            var converted = items.Reverse().Select(item => DrillFeedClient.Convert(item)).Where(e => e != null).ToList();
-            // 1件ずつUIへ投げると選択・詳細表示が件数分走るため、まとめて入れる
-            App.Current.Dispatcher.Invoke(() =>
-            {
-                foreach (var eventArgs in converted)
-                {
-                    if (eventArgs is UserquakeEvaluateEventArgs evaluation)
-                    {
-                        AddUserquakeHistory(evaluation);
-                    }
-                    else
-                    {
-                        AddHistory(eventArgs);
-                    }
-                }
-                viewModel.InformationViewModel.SelectedIndex = 0;
             });
         }
 

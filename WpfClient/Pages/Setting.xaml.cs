@@ -36,6 +36,17 @@ namespace WpfClient.Pages
             viewModel.SelectTag = item.Tag.ToString();
         }
 
+        private async void ResetDisplayButton_Click(object sender, RoutedEventArgs e)
+        {
+            var result = await Program.ResetDisplayAsync();
+            if (!result.Success)
+            {
+                MessageBox.Show(
+                    $"履歴を再取得できませんでした。模擬接続先（{result.Endpoint}）を確認してください。表示は初期化されています。",
+                    "Quake Test Drill Peer", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
         private void TestEarthquakeButton_Click(object sender, RoutedEventArgs e)
         {
             TestButton(sender, PublishType.Earthquake);

@@ -126,11 +126,9 @@
         <DockPanel DockPanel.Dock="Left" Width="180">
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8">
                     <TextBlock Text="情報" Style="{StaticResource SubtitleTextBlockStyle}" Width="124" />
-                    <!--
-                    <Button Padding="4" Click="RefreshButton_Click">
+                    <Button Padding="4" Click="RefreshButton_Click" ToolTip="表示をリセット（履歴・緊急地震速報・地震感知情報などの表示状態を初期化し、模擬接続先から履歴を再取得します）">
                         <ui:FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE72C;" />
                     </Button>
-                    -->
                 </StackPanel>
                 <Grid>
                     <ui:SimpleStackPanel Orientation="Vertical" Visibility="{Binding LoadingVisibility}" Margin="8" Spacing="8">

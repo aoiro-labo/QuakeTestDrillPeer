@@ -159,6 +159,35 @@ namespace WpfClient
             set { trainingPort = value; OnPropertyChanged(); }
         }
 
+        // 表示リセットの実行状態と結果。設定ではないため、
+        // WritebackConfiguration を呼ぶ OnPropertyChanged は使わない
+        private bool isResettingDisplay;
+        public bool IsResettingDisplay
+        {
+            get => isResettingDisplay;
+            set
+            {
+                if (isResettingDisplay == value) { return; }
+                isResettingDisplay = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsResettingDisplay)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanResetDisplay)));
+            }
+        }
+
+        public bool CanResetDisplay => !isResettingDisplay;
+
+        private string displayResetStatus = "まだ実行していません。";
+        public string DisplayResetStatus
+        {
+            get => displayResetStatus;
+            set
+            {
+                if (displayResetStatus == value) { return; }
+                displayResetStatus = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayResetStatus)));
+            }
+        }
+
         private bool ignoreTrainingNotation;
         public bool IgnoreTrainingNotation
         {
