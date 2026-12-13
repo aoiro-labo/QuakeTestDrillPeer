@@ -25,15 +25,21 @@ namespace WpfClient.EPSPDataView
         public string DetailTime => EventArgs?.ReceivedAt.ToString("dd日HH時mm分ss秒fff");
         public Visibility TestLabelVisibility => (!DrillFeedClient.IgnoreTrainingNotation && (EventArgs?.Areas.Contains(-1) ?? false)) ? Visibility.Visible : Visibility.Collapsed;
 
+        // 地図は詳細が表示されたときに初めて生成する。履歴100件分の
+        // EEW地図（JAPAN_4096）を起動時に全件描くとCPUとメモリを圧迫するため。
+        private readonly object imageLock = new object();
         private byte[] pngImage = Resource.loading;
+        private BitmapImage bitmapImage;
+        private bool imageRequested;
+
         private byte[] PngImage
         {
-            get => PngImage;
             set
             {
-                lock (pngImage)
+                lock (imageLock)
                 {
                     pngImage = value;
+                    bitmapImage = null;
                 }
                 OnPropertyChanged("BitmapImage");
             }
@@ -43,19 +49,51 @@ namespace WpfClient.EPSPDataView
         {
             get
             {
-                lock (pngImage)
+                lock (imageLock)
                 {
+                    if (!imageRequested)
+                    {
+                        imageRequested = true;
+                        StartDrawMap();
+                    }
                     if (pngImage == null) { return null; }
-
-                    var bitmapImage = new BitmapImage();
-                    bitmapImage.BeginInit();
-                    bitmapImage.StreamSource = new MemoryStream(pngImage);
-                    bitmapImage.EndInit();
-                    bitmapImage.Freeze();
-                    GC.Collect();
+                    if (bitmapImage == null)
+                    {
+                        bitmapImage = new BitmapImage();
+                        bitmapImage.BeginInit();
+                        bitmapImage.StreamSource = new MemoryStream(pngImage);
+                        bitmapImage.EndInit();
+                        bitmapImage.Freeze();
+                    }
                     return bitmapImage;
                 }
             }
+        }
+
+        private void StartDrawMap()
+        {
+            // 画像生成スレッド
+            _ = Task.Run(() =>
+            {
+                if (EventArgs == null) { return; }
+                if (EventArgs.IsCancelled) { return; }
+
+                var mapDrawer = new MapDrawer()
+                {
+                    MapType = Map.Model.MapType.JAPAN_4096,
+                    Trim = true,
+                    EEWPoints = EventArgs.Areas.Select(i => new Map.Model.EEWPoint(i.ToString())).ToArray(),
+                    HideNote = true,
+                    PreferedAspectRatio = (FrameModel.FrameWidth / 2) / (FrameModel.FrameHeight - 40),
+                };
+                var png = mapDrawer.DrawAsPng();
+
+                using (var ms = new MemoryStream())
+                {
+                    png.CopyTo(ms);
+                    PngImage = ms.ToArray();
+                }
+            });
         }
 
         public string Hypocenter
@@ -117,29 +155,6 @@ namespace WpfClient.EPSPDataView
         {
             EventArgs = eventArgs;
             FrameModel = frameModel;
-
-            // 画像生成スレッド
-            _ = Task.Run(() =>
-            {
-                if (EventArgs == null) { return; }
-                if (EventArgs.IsCancelled) { return; }
-
-                var mapDrawer = new MapDrawer()
-                {
-                    MapType = Map.Model.MapType.JAPAN_4096,
-                    Trim = true,
-                    EEWPoints = EventArgs.Areas.Select(i => new Map.Model.EEWPoint(i.ToString())).ToArray(),
-                    HideNote = true,
-                    PreferedAspectRatio = (FrameModel.FrameWidth / 2) / (FrameModel.FrameHeight - 40),
-                };
-                var png = mapDrawer.DrawAsPng();
-
-                using (var ms = new MemoryStream())
-                {
-                    png.CopyTo(ms);
-                    PngImage = ms.ToArray();
-                }
-            });
         }
 
 

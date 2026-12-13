@@ -41,7 +41,8 @@ namespace WpfClient.EPSPDataView
             set
             {
                 eventArgs = value;
-                drawingQueue.Enqueue(value);
+                // 詳細が表示されていない間は地図を描かない
+                if (imageRequested) { drawingQueue.Enqueue(value); }
                 OnPropertyChanged();
                 OnPropertyChanged("DetailTime");
                 OnPropertyChanged("Count");
@@ -101,15 +102,22 @@ namespace WpfClient.EPSPDataView
             }
         }
 
+        // 地図は詳細が表示されたときに初めて生成する。履歴100件分の
+        // 感知地図（JAPAN_2048）を起動時に全件描くとCPUとメモリを圧迫するため。
+        private readonly object imageLock = new object();
         private byte[] pngImage = Resource.loading;
+        private BitmapImage bitmapImage;
+        private bool imageRequested;
+        private bool drawingStarted;
+
         private byte[] PngImage
         {
-            get => PngImage;
             set
             {
-                lock (pngImage)
+                lock (imageLock)
                 {
                     pngImage = value;
+                    bitmapImage = null;
                 }
                 OnPropertyChanged("BitmapImage");
             }
@@ -119,47 +127,35 @@ namespace WpfClient.EPSPDataView
         {
             get
             {
-                lock (pngImage)
+                lock (imageLock)
                 {
-                    if (pngImage == null) { return null; }
-                    if (eventArgs != null && ReceivingVisibility == Visibility.Hidden)
+                    if (!imageRequested)
                     {
-                        var mapDrawer = new MapDrawer()
-                        {
-                            MapType = Map.Model.MapType.JAPAN_2048,
-                            Trim = true,
-                            UserquakePoints = GenerateUserquakePoints(EventArgs),
-                            HideNote = true,
-                            PreferedAspectRatio = (FrameModel.FrameWidth - 240) / (FrameModel.FrameHeight - 40),
-                        };
-                        var png = mapDrawer.DrawAsPng();
-                        using (var ms = new MemoryStream())
-                        {
-                            png.CopyTo(ms);
-                            pngImage = ms.ToArray();
-                        }
+                        imageRequested = true;
+                        StartDrawing();
                     }
-
-                    var bitmapImage = new BitmapImage();
-                    bitmapImage.BeginInit();
-                    bitmapImage.StreamSource = new MemoryStream(pngImage);
-                    bitmapImage.EndInit();
-                    bitmapImage.Freeze();
-                    GC.Collect();
+                    if (pngImage == null) { return null; }
+                    if (bitmapImage == null)
+                    {
+                        bitmapImage = new BitmapImage();
+                        bitmapImage.BeginInit();
+                        bitmapImage.StreamSource = new MemoryStream(pngImage);
+                        bitmapImage.EndInit();
+                        bitmapImage.Freeze();
+                    }
                     return bitmapImage;
                 }
             }
         }
 
-        public EPSPUserquakeView()
+        private void StartDrawing()
         {
-        }
-
-        public EPSPUserquakeView(UserquakeEvaluateEventArgs eventArgs, Func<DateTime> protocolTime, IFrameModel frameModel)
-        {
-            this.EventArgs = eventArgs;
-            this.ProtocolTime = protocolTime;
-            this.FrameModel = frameModel;
+            lock (imageLock)
+            {
+                if (drawingStarted) { return; }
+                drawingStarted = true;
+            }
+            if (eventArgs != null) { drawingQueue.Enqueue(eventArgs); }
 
             // 画像生成スレッド
             _ = Task.Run(() =>
@@ -195,6 +191,17 @@ namespace WpfClient.EPSPDataView
 
                 OnPropertyChanged("ReceivingVisibility");
             });
+        }
+
+        public EPSPUserquakeView()
+        {
+        }
+
+        public EPSPUserquakeView(UserquakeEvaluateEventArgs eventArgs, Func<DateTime> protocolTime, IFrameModel frameModel)
+        {
+            this.EventArgs = eventArgs;
+            this.ProtocolTime = protocolTime;
+            this.FrameModel = frameModel;
         }
 
         private static Dictionary<string, string> areas = Resource.epsp_area.Split('\n').Skip(1).Select(e => e.Split(',')).ToDictionary(e => e[0], e => e[4]);

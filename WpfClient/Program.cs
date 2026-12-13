@@ -47,6 +47,9 @@ namespace WpfClient
         static DateTime latestUpdateCheck = DateTime.MinValue;
 
         private const int HistoryLimit = 100;
+        private static bool hasConnectedOnce;
+        private static Dictionary<string, string> epspAreas;
+        private static string lastPeerAreasKey;
 
         [STAThread]
         public static void Main(string[] args)
@@ -82,6 +85,7 @@ namespace WpfClient
                 return;
             }
             Task.Run(() => { RunNamedPipe(); });
+
 
             // 訓練専用版: 自動更新・クラッシュ送信は行わない
             Task.Run(() => { BootDrillPeer(); });
@@ -226,30 +230,43 @@ namespace WpfClient
                         viewModel.StatusViewModel.Connections = "- / 4 ピア";
                     }
                 });
-                if (connected) { RefreshInformation(); }
+                // 起動直後の初回接続では BootDrillPeer 側の履歴読み込みと
+                // 重なるため、再接続のときだけ読み直す
+                if (connected && hasConnectedOnce) { RefreshInformation(); }
+                if (connected) { hasConnectedOnce = true; }
             };
             DrillFeedClient.PeerStatusChanged += (sender2, peers) =>
             {
-                App.Current.Dispatcher.Invoke(() =>
+                // 地図描画はUIスレッドでやらない。10秒ごとのポーリングで
+                // 状態画面を見ていなくてもUIが止まるため。分布が同じ間は描き直さない
+                epspAreas ??= Resource.epsp_area.Split('\n').Skip(1).Select(e => e.Split(',')).ToDictionary(e => e[0], e => e[4]);
+                var areapeerText = String.Join("\n", peers.Areas.Where(e => epspAreas.ContainsKey(e.Key)).OrderBy(e => e.Key).Select((area) => $"{epspAreas[area.Key]}: {area.Value}ピア"));
+                BitmapImage bitmapImage = null;
+                if (areapeerText != lastPeerAreasKey)
                 {
-                    viewModel.NumberOfPeersLabel = $"{peers.Total:N0} ピア";
-                    viewModel.StatusViewModel.NumberOfPeers = $"{peers.Total:N0} ピア";
-                    viewModel.StatusViewModel.Connections = $"{peers.Connections} / {peers.MaxConnections} ピア";
-
-                    var epspAreas = Resource.epsp_area.Split('\n').Skip(1).Select(e => e.Split(',')).ToDictionary(e => e[0], e => e[4]);
-                    viewModel.StatusViewModel.AreapeerText = String.Join("\n", peers.Areas.Where(e => epspAreas.ContainsKey(e.Key)).OrderBy(e => e.Key).Select((area) => $"{epspAreas[area.Key]}: {area.Value}ピア"));
-
+                    lastPeerAreasKey = areapeerText;
                     var mapDrawer = new MapDrawer()
                     {
                         MapType = Map.Model.MapType.JAPAN_1024,
                         Areapeers = peers.Areas.Where(e => epspAreas.ContainsKey(e.Key)).Select(e => new Map.Model.Areapeer(e.Key, e.Value)).ToList(),
                     };
                     var png = mapDrawer.DrawAsPng();
-                    var bitmapImage = new BitmapImage();
+                    bitmapImage = new BitmapImage();
                     bitmapImage.BeginInit();
                     bitmapImage.StreamSource = png;
                     bitmapImage.EndInit();
-                    viewModel.StatusViewModel.BitmapImage = bitmapImage;
+                    bitmapImage.Freeze();
+                }
+                App.Current.Dispatcher.Invoke(() =>
+                {
+                    viewModel.NumberOfPeersLabel = $"{peers.Total:N0} ピア";
+                    viewModel.StatusViewModel.NumberOfPeers = $"{peers.Total:N0} ピア";
+                    viewModel.StatusViewModel.Connections = $"{peers.Connections} / {peers.MaxConnections} ピア";
+                    viewModel.StatusViewModel.AreapeerText = areapeerText;
+                    if (bitmapImage != null)
+                    {
+                        viewModel.StatusViewModel.BitmapImage = bitmapImage;
+                    }
                 });
             };
             DrillFeedClient.IgnoreTrainingNotation = configuration.IgnoreTrainingNotation;
@@ -402,19 +419,23 @@ namespace WpfClient
 
         private async static Task ReadAndAddHistories() {
             var items = await JsonApi.Client.Get(100, 0, Code.Earthquake, Code.Tsunami, Code.EEW, Code.UserquakeEvaluation);
-            foreach (var item in items.Reverse())
+            var converted = items.Reverse().Select(item => DrillFeedClient.Convert(item)).Where(e => e != null).ToList();
+            // 1件ずつUIへ投げると選択・詳細表示が件数分走るため、まとめて入れる
+            App.Current.Dispatcher.Invoke(() =>
             {
-                var eventArgs = DrillFeedClient.Convert(item);
-                if (eventArgs is UserquakeEvaluateEventArgs evaluation)
+                foreach (var eventArgs in converted)
                 {
-                    AddUserquakeHistory(evaluation);
+                    if (eventArgs is UserquakeEvaluateEventArgs evaluation)
+                    {
+                        AddUserquakeHistory(evaluation);
+                    }
+                    else
+                    {
+                        AddHistory(eventArgs);
+                    }
                 }
-                else if (eventArgs != null)
-                {
-                    AddHistory(eventArgs);
-                }
-            }
-            viewModel.InformationViewModel.SelectedIndex = 0;
+                viewModel.InformationViewModel.SelectedIndex = 0;
+            });
         }
 
         private static string ConvertScale(int scale) => DrillFeedClient.ConvertScale(scale);

@@ -124,6 +124,8 @@ namespace WpfClient.EPSPDataView
                 var bitmapImage = new BitmapImage();
                 bitmapImage.BeginInit();
                 bitmapImage.StreamSource = png;
+                // 表示幅に対して過大なデコード結果を履歴分保持しない
+                bitmapImage.DecodePixelWidth = 2048;
                 bitmapImage.EndInit();
                 bitmapImage.Freeze();
                 return bitmapImage;
