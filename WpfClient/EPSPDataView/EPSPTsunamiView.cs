@@ -114,10 +114,11 @@ namespace WpfClient.EPSPDataView
                     HideNote = true,
                     PreferedAspectRatio = FrameModel.FrameWidth / FrameModel.FrameHeight,
                 };
-                var png = mapDrawer.DrawAsPng();
+                using var png = mapDrawer.DrawAsPng();
 
                 var bitmapImage = new BitmapImage();
                 bitmapImage.BeginInit();
+                bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
                 bitmapImage.StreamSource = png;
                 bitmapImage.EndInit();
                 bitmapImage.Freeze();
@@ -140,10 +141,11 @@ namespace WpfClient.EPSPDataView
                     HideDraw = true,
                     PreferedAspectRatio = FrameModel.FrameWidth / FrameModel.FrameHeight,
                 };
-                var png = mapDrawer.DrawAsPng();
+                using var png = mapDrawer.DrawAsPng();
 
                 var bitmapImage = new BitmapImage();
                 bitmapImage.BeginInit();
+                bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
                 bitmapImage.StreamSource = png;
                 bitmapImage.EndInit();
                 bitmapImage.Freeze();

@@ -1,10 +1,9 @@
 ﻿using ModernWpf.Controls;
 
 using System;
-using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Media;
 using System.Windows.Forms;
 using System.Windows.Navigation;
 
@@ -21,61 +20,99 @@ namespace WpfClient
         private NotifyIcon icon;
         private ContextMenuStrip menu;
 
+        private readonly UIElement deferredContent;
+        private bool contentAttached;
+
         public MainWindow()
         {
             InitializeComponent();
-            WatermarkOverlay.Background = CreateWatermarkBrush();
+
+            // フォント列挙が終わるまで中身を付けない。付けたまま表示すると
+            // 最初のレイアウトでUIスレッドが列挙を待って数秒張り付くため、
+            // 先に空のウィンドウ（とトレイアイコン）を出し、完了後に中身を付ける。
+            deferredContent = (UIElement)Content;
+            Content = null;
+
+            // ModernWpfのタイトルバーはTextBlockを持つため、Show時の
+            // Measureでフォント列挙を待ってしまう。完了までは標準の
+            // ウィンドウ枠で出し、完了後にModernスタイルへ戻す。
+            ModernWpf.Controls.Primitives.WindowHelper.SetUseModernWindowStyle(this, false);
+
             InitializeNotifyIcon();
 
             configuration = ConfigurationManager.Configuration;
+
+            _ = AttachContentWhenFontsReadyAsync();
         }
 
-        // QTDVと同じ斜めウォーターマーク「実際の情報ではありません」。
-        // 文字を一度だけジオメトリ化してタイルブラシにし、凍結して使い回す。
-        private static DrawingBrush CreateWatermarkBrush()
+        private async Task AttachContentWhenFontsReadyAsync()
         {
-            const double tileWidth = 460;
-            const double tileHeight = 200;
-            var typeface = new Typeface(new FontFamily("Yu Gothic UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
-            var text = new FormattedText(
-                "実際の情報ではありません",
-                CultureInfo.GetCultureInfo("ja-JP"),
-                System.Windows.FlowDirection.LeftToRight,
-                typeface,
-                30,
-                Brushes.White,
-                1.0);
-            var geometry = text.BuildGeometry(new Point(0, 0));
-            var group = new DrawingGroup();
-            // 影と本体を同じタイルに描く
-            var shadow = new GeometryDrawing(
-                new SolidColorBrush(Color.FromArgb(26, 0, 0, 0)), null, geometry.Clone());
-            shadow.Geometry.Transform = new TranslateTransform(1.5, 1.5);
-            var body = new GeometryDrawing(
-                new SolidColorBrush(Color.FromArgb(33, 255, 255, 255)), null, geometry);
-            var tile = new DrawingGroup();
-            tile.Children.Add(shadow);
-            tile.Children.Add(body);
-            tile.Transform = new TransformGroup
+            System.Windows.Media.DrawingBrush watermark = null;
+            try
             {
-                Children = new TransformCollection
+                watermark = await FontWarmup.Start();
+            }
+            catch
+            {
+                // ウォームアップに失敗しても中身は付ける（従来どおり表示時に列挙される）
+            }
+
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (contentAttached) { return; }
+                contentAttached = true;
+                ModernWpf.Controls.Primitives.WindowHelper.SetUseModernWindowStyle(this, true);
+                if (watermark != null)
                 {
-                    new RotateTransform(-24),
-                    new TranslateTransform(40, 110),
-                },
-            };
-            group.Children.Add(tile);
-            var brush = new DrawingBrush(group)
+                    WatermarkOverlay.Background = watermark;
+                }
+                Content = deferredContent;
+
+                // 中身を外している間に進んだ初期ナビゲーション（Statusページ）を
+                // 選択中の項目に合わせ直す。付け直し直後は選択・遷移の順序が
+                // 定まらないため、Loaded後に明示的に遷移させる。
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    // 中身を外していた間はNavigationViewの選択が確定せず
+                    // SelectionChangedも来ないため、選択状態から項目を決める
+                    var viewModel = (RootViewModel)DataContext;
+                    var selected = RootNavigation.SelectedItem as NavigationViewItem
+                        ?? RootNavigation.MenuItems.OfType<NavigationViewItem>()
+                            .FirstOrDefault(item => (string)item.Tag == (viewModel.InformationIsSelected ? "Information" : "Status"))
+                        ?? RootNavigation.MenuItems.OfType<NavigationViewItem>().FirstOrDefault();
+                    if (selected != null)
+                    {
+                        RootNavigation.SelectedItem = selected;
+                        ApplyNavigation(selected);
+                    }
+                    // Navigate()でSourceバインディングを切らないよう、
+                    // バインディング経由で遷移させる
+                    var sourceBinding = System.Windows.Data.BindingOperations.GetBindingExpression(
+                        RootFrame, System.Windows.Controls.Frame.SourceProperty);
+                    if (sourceBinding != null)
+                    {
+                        sourceBinding.UpdateTarget();
+                    }
+                    else
+                    {
+                        RootFrame.Navigate(new Uri(viewModel.PageFileName, UriKind.Relative));
+                    }
+                }), System.Windows.Threading.DispatcherPriority.Loaded);
+            });
+
+            // トレイメニューはGDI側の列挙完了後に作る
+            try
             {
-                TileMode = TileMode.Tile,
-                Viewport = new Rect(0, 0, tileWidth, tileHeight),
-                ViewportUnits = BrushMappingMode.Absolute,
-                Viewbox = new Rect(0, 0, tileWidth, tileHeight),
-                ViewboxUnits = BrushMappingMode.Absolute,
-                Stretch = Stretch.None,
-            };
-            brush.Freeze();
-            return brush;
+                if (FontWarmup.GdiWarmup != null)
+                {
+                    await FontWarmup.GdiWarmup;
+                }
+            }
+            catch
+            {
+                // 失敗してもメニューは作る
+            }
+            await Dispatcher.InvokeAsync(InitializeNotifyMenu);
         }
 
         private void ShowWindow()
@@ -99,8 +136,12 @@ namespace WpfClient
         // ---------------------------------------------------------------------
         private void NavigationView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
         {
+            ApplyNavigation((NavigationViewItem)args.SelectedItem);
+        }
+
+        private void ApplyNavigation(NavigationViewItem item)
+        {
             var viewModel = (RootViewModel)DataContext;
-            var item = (NavigationViewItem)args.SelectedItem;
 
             viewModel.BindingDataContext = item.Tag switch
             {
@@ -143,7 +184,10 @@ namespace WpfClient
         // ---------------------------------------------------------------------
         public void HideNotifyIcon()
         {
-            icon.Visible = false;
+            if (icon != null)
+            {
+                icon.Visible = false;
+            }
         }
 
         private void InitializeNotifyIcon()
@@ -156,6 +200,12 @@ namespace WpfClient
             };
             icon.MouseDoubleClick += NotifyIcon_MouseDoubleClick;
 
+            // ContextMenuStrip の生成は既定フォント取得で全フォント走査を
+            // 踏むため、FontWarmup 完了後（InitializeNotifyMenu）まで遅らせる
+        }
+
+        private void InitializeNotifyMenu()
+        {
             menu = new ContextMenuStrip();
             menu.Items.Add("表示", null, MenuShowItem_Click);
             menu.Items.Add(new ToolStripSeparator());

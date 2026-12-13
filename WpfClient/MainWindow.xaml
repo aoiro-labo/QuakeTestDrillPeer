@@ -16,7 +16,7 @@
         <local:RootViewModel/>
     </Window.DataContext>
     <DockPanel LastChildFill="True">
-        <ui:NavigationView SelectionChanged="NavigationView_SelectionChanged" PaneDisplayMode="Top" DockPanel.Dock="Top" IsBackButtonVisible="Collapsed" IsSettingsVisible="False">
+        <ui:NavigationView x:Name="RootNavigation" SelectionChanged="NavigationView_SelectionChanged" PaneDisplayMode="Top" DockPanel.Dock="Top" IsBackButtonVisible="Collapsed" IsSettingsVisible="False">
             <ui:NavigationView.MenuItems>
                 <ui:NavigationViewItem IsSelected="{Binding InformationIsSelected, Mode=TwoWay}" Content="情報" Tag="Information">
                     <ui:NavigationViewItem.Icon>
@@ -49,7 +49,7 @@
             </ui:NavigationView.PaneFooter>
         </ui:NavigationView>
         <Grid>
-            <Frame NavigationUIVisibility="Hidden" Source="{Binding PageFileName}" Navigated="Frame_Navigated" Navigating="Frame_Navigating" />
+            <Frame x:Name="RootFrame" NavigationUIVisibility="Hidden" Source="{Binding PageFileName}" Navigated="Frame_Navigated" Navigating="Frame_Navigating" />
             <!-- 訓練表示（設定で消せない）。斜めウォーターマークはコード側で
                  一度だけ描画したタイルブラシを敷くため、再描画コストはかからない -->
             <Border x:Name="WatermarkOverlay" IsHitTestVisible="False" />

@@ -84,6 +84,10 @@ namespace WpfClient
                 }
                 return;
             }
+            // フォント列挙（FontCache無効環境では数千件の走査で数秒かかる）を
+            // UIスレッドで踏まないよう、ウィンドウ生成より先に背景で済ませる
+            FontWarmup.Start();
+
             Task.Run(() => { RunNamedPipe(); });
 
 
@@ -250,9 +254,10 @@ namespace WpfClient
                         MapType = Map.Model.MapType.JAPAN_1024,
                         Areapeers = peers.Areas.Where(e => epspAreas.ContainsKey(e.Key)).Select(e => new Map.Model.Areapeer(e.Key, e.Value)).ToList(),
                     };
-                    var png = mapDrawer.DrawAsPng();
+                    using var png = mapDrawer.DrawAsPng();
                     bitmapImage = new BitmapImage();
                     bitmapImage.BeginInit();
+                    bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
                     bitmapImage.StreamSource = png;
                     bitmapImage.EndInit();
                     bitmapImage.Freeze();

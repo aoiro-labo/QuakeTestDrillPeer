@@ -21,6 +21,12 @@
     <SatelliteResourceLanguages>ja-JP</SatelliteResourceLanguages>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- 地図描画で一時的に膨らんだヒープを抱え続けない。
+         実測でWS最大379MB→270MB、定常332MB→246MB（本家約235MB）。 -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" />
+  </ItemGroup>
+
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
     <DebugType>embedded</DebugType>
     <DebugSymbols>true</DebugSymbols>

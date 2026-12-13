@@ -119,10 +119,11 @@ namespace WpfClient.EPSPDataView
                     HideNote = true,
                     PreferedAspectRatio = FrameModel.FrameWidth / FrameModel.FrameHeight,
                 };
-                var png = mapDrawer.DrawAsPng();
+                using var png = mapDrawer.DrawAsPng();
 
                 var bitmapImage = new BitmapImage();
                 bitmapImage.BeginInit();
+                bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
                 bitmapImage.StreamSource = png;
                 // 表示幅に対して過大なデコード結果を履歴分保持しない
                 bitmapImage.DecodePixelWidth = 2048;

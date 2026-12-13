@@ -134,14 +134,21 @@ namespace WpfClient.EPSPDataView
                         imageRequested = true;
                         StartDrawing();
                     }
-                    if (pngImage == null) { return null; }
                     if (bitmapImage == null)
                     {
+                        if (pngImage == null) { return null; }
                         bitmapImage = new BitmapImage();
                         bitmapImage.BeginInit();
+                        bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
+                        // 表示幅に対して過大な解像度でデコードして保持しない
+                        // （地震詳細地図と同じ上限）
+                        bitmapImage.DecodePixelWidth = 2048;
                         bitmapImage.StreamSource = new MemoryStream(pngImage);
                         bitmapImage.EndInit();
                         bitmapImage.Freeze();
+                        // デコード済みなのでPNGバイト列は保持しない。
+                        // 次の更新では PngImage セッターが新しい列を入れる。
+                        pngImage = null;
                     }
                     return bitmapImage;
                 }

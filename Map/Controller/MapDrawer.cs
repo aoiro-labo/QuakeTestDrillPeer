@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading.Tasks;
 
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Memory;
 using SixLabors.ImageSharp.Processing;
 using SixLabors.ImageSharp.Drawing;
 using SixLabors.ImageSharp.Drawing.Processing;
@@ -31,6 +32,16 @@ namespace Map.Controller
         public IList<Areapeer> Areapeers { get; init; }
         public IList<EEWPoint> EEWPoints { get; init; }
 
+        static MapDrawer()
+        {
+            // 地図描画の作業バッファ（4096幅で数十MB）をプールに抱え続けない。
+            // 上限を超えた分は Dispose 時にOSへ返る。見た目・描画結果は変わらない。
+            Configuration.Default.MemoryAllocator = MemoryAllocator.Create(new MemoryAllocatorOptions
+            {
+                MaximumPoolSizeMegabytes = 64,
+            });
+        }
+
         public MapDrawer()
         {
             ObservationPoints = new List<ObservationPoint>();
@@ -44,7 +55,9 @@ namespace Map.Controller
         {
             // 画像ロード
             var mapData = MapLoader.Load(MapType);
-            var image = mapData.Image;
+            // Dispose しないと数十MBの作業バッファがファイナライザ任せになり、
+            // 描画のたびにメモリが膨らんで戻らなくなる
+            using var image = mapData.Image;
 
             // 描画対象を準備 ----
             var drawers = new List<AbstractDrawer>();
