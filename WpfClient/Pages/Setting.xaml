@@ -67,7 +67,7 @@
             <ScrollViewer Visibility="{Binding ConnectionVisibility}" d:Visibility="Hidden">
                 <ui:SimpleStackPanel x:Name="接続" Spacing="16" Margin="16">
                     <TextBlock Text="接続" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock Text="模擬接続先" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="模擬接続先" Style="{StaticResource BodyTextBlockStyle}" FontWeight="Bold" />
                     <TextBlock Text="訓練専用版は実P2Pネットワークへ接続しません。模擬接続先の配信だけを受信します。ホストはループバック／プライベートアドレスのみ有効です。" TextWrapping="Wrap" />
                     <ui:SimpleStackPanel Orientation="Horizontal" Spacing="16">
                         <Label Content="ホスト" VerticalAlignment="Center" />
