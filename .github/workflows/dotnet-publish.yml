@@ -23,11 +23,11 @@ jobs:
         run: dotnet publish .\WpfClient\WpfClient.csproj /p:Configuration=Release /p:PublishProfile=FolderProfile
       - name: Collect package files
         run: |
-          powershell Copy-Item -Path .\AutoUpdater\bin\Release\net6.0-windows\publish\P2PQuakeAutoUpdater.exe -Destination .\WpfClient\bin\Release\net6.0-windows10.0.18362.0\publish\
+          powershell Copy-Item -Path .\AutoUpdater\bin\Release\net6.0-windows\publish\QTDPAutoUpdater.exe -Destination .\WpfClient\bin\Release\net6.0-windows10.0.18362.0\publish\
       - name: Package
         run: |
-          powershell Move-Item .\WpfClient\bin\Release\net6.0-windows10.0.18362.0\publish .\P2PQuake_${{ github.ref_name }}; Compress-Archive -Path .\P2PQuake_${{ github.ref_name }} -DestinationPath .\P2PQuake_${{ github.ref_name }}.zip
+          powershell Move-Item .\WpfClient\bin\Release\net6.0-windows10.0.18362.0\publish .\QTDP_${{ github.ref_name }}; Compress-Archive -Path .\QTDP_${{ github.ref_name }} -DestinationPath .\QTDP_${{ github.ref_name }}.zip
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
-          files: P2PQuake_${{ github.ref_name }}.zip
+          files: QTDP_${{ github.ref_name }}.zip
